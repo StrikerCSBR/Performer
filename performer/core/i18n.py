@@ -44,10 +44,14 @@ STRINGS = {
     "soon": ("Em construção — chega na etapa {n}.", "Under construction — arrives in stage {n}."),
     # Status de permissão
     "status.admin": ("Administrador", "Administrator"),
-    "status.user": ("Modo leitura", "Read-only mode"),
+    "status.user": ("Usuário comum", "Standard user"),
     "status.user.tip": (
-        "Ler o sistema funciona normalmente. Algumas ações pedem permissão de administrador.",
-        "Reading the system works normally. Some actions require administrator rights.",
+        "O programa não está como administrador. Tudo pode ser lido normalmente; ações que "
+        "precisam de administrador fazem o Windows pedir permissão na hora. Nada é alterado "
+        "sem a sua confirmação.",
+        "The app is not running as administrator. Everything can be read normally; actions "
+        "that need administrator rights make Windows ask for permission at that moment. "
+        "Nothing changes without your confirmation.",
     ),
     "btn.elevate": ("Abrir como administrador", "Run as administrator"),
     "elevate.fail": ("A permissão de administrador não foi concedida.", "Administrator permission was not granted."),
