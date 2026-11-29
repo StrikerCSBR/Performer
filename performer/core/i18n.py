@@ -64,6 +64,17 @@ STRINGS = {
     "prog.col.source": ("Origem", "Source"),
     "prog.src.desktop": ("Programa", "Desktop"),
     "prog.src.store": ("Microsoft Store", "Microsoft Store"),
+    "prog.col.advice": ("Recomendação", "Recommendation"),
+    "prog.advice.safe": ("Pode remover", "Safe to remove"),
+    "prog.advice.optional": ("Remova se não usa", "Remove if unused"),
+    "prog.filter.recommended": ("Recomendados para remover", "Recommended to remove"),
+    "prog.banner": (
+        "{n} itens podem ser removidos: {safe} sem impacto no uso normal e {opt} que só "
+        "fazem falta se você usar. Passe o mouse sobre a recomendação para ver o motivo.",
+        "{n} items can be removed: {safe} with no impact on normal use and {opt} you only "
+        "need if you use them. Hover a recommendation to see why.",
+    ),
+    "prog.banner.show": ("Ver recomendações", "Show recommendations"),
     "prog.filter.all": ("Todos", "All"),
     "prog.filter.desktop": ("Programas", "Desktop programs"),
     "prog.filter.store": ("Microsoft Store", "Microsoft Store"),

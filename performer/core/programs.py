@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from performer.core import winapi
+from performer.core.recommendations import Advice, advise
 
 UNINSTALL = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
 SOURCES = (
@@ -37,7 +38,12 @@ class Program:
     icon: str = ""
     uninstall_cmd: str = ""
     package: str = ""  # PackageFullName dos apps da Store
+    ident: str = ""  # nome técnico do pacote da Store (ex.: Microsoft.BingNews)
     extra: dict = field(default_factory=dict)
+
+    @property
+    def advice(self) -> Advice | None:
+        return advise(self.kind, self.ident, self.name)
 
     @property
     def can_uninstall(self) -> bool:
@@ -169,6 +175,7 @@ def _read_store() -> list[Program]:
             scope="user",
             location=location,
             package=item.get("Full") or "",
+            ident=item.get("Name") or "",
         ))
     return apps
 
@@ -195,11 +202,13 @@ def _too_broad(path: str) -> bool:
     return norm in broad or len(norm.rstrip("\\").split("\\")) < 2
 
 
-def folder_size(path: str) -> int:
+def folder_size(path: str, cancelled=lambda: False) -> int:
     if not path or not os.path.isdir(path) or _too_broad(path):
         return 0
     total, stack = 0, [path]
     while stack:
+        if cancelled():
+            return 0
         try:
             with os.scandir(stack.pop()) as entries:
                 for e in entries:

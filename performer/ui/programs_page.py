@@ -4,9 +4,9 @@ import os
 from PySide6.QtCore import (
     QAbstractTableModel, QFileInfo, QModelIndex, QSortFilterProxyModel, Qt, QThread, QUrl, Signal,
 )
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtGui import QColor, QDesktopServices, QIcon
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QFileIconProvider, QHBoxLayout, QHeaderView,
+    QAbstractItemView, QApplication, QComboBox, QFileIconProvider, QFrame, QHBoxLayout, QHeaderView,
     QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QTableView,
 )
 
@@ -15,9 +15,12 @@ from performer.core import programs as prog
 from performer.core.i18n import i18n, tr
 from performer.core.tasks import run_async
 from performer.core.winapi import Cancelled
+from performer.ui import theme
 from performer.ui.pages import BasePage
 
-COLUMNS = ("name", "publisher", "version", "size", "installed", "source")
+COLUMNS = ("name", "advice", "publisher", "version", "size", "installed", "source")
+FILTERS = ("all", "recommended", "desktop", "store")
+ADVICE_ORDER = {"safe": 0, "optional": 1}
 
 
 def human_size(n: int) -> str:
@@ -83,6 +86,17 @@ class ProgramsModel(QAbstractTableModel):
             return None
         p = self.items[index.row()]
         col = COLUMNS[index.column()]
+        advice = p.advice
+        if col == "advice":
+            if role == Qt.DisplayRole:
+                return tr(f"prog.advice.{advice.level}") if advice else ""
+            if role == Qt.UserRole:
+                return ADVICE_ORDER[advice.level] if advice else 9
+            if role == Qt.ForegroundRole and advice:
+                return QColor(theme.current["ok" if advice.level == "safe" else "warn"])
+            if role == Qt.ToolTipRole and advice:
+                return advice.reason(i18n.lang)
+            return None
         if role == Qt.DisplayRole:
             return {
                 "name": p.name, "publisher": p.publisher, "version": p.version,
@@ -98,7 +112,7 @@ class ProgramsModel(QAbstractTableModel):
         if role == Qt.DecorationRole and col == "name":
             return self._icon(p)
         if role == Qt.ToolTipRole and col == "name":
-            return p.location or p.name
+            return f"{p.location or p.name}\n\n{advice.reason(i18n.lang)}" if advice else (p.location or p.name)
         if role == Qt.TextAlignmentRole and col == "size":
             return int(Qt.AlignRight | Qt.AlignVCenter)
         return None
@@ -119,7 +133,10 @@ class ProgramsProxy(QSortFilterProxyModel):
 
     def filterAcceptsRow(self, row, parent):
         p = self.sourceModel().items[row]
-        if self.kind != "all" and p.kind != self.kind:
+        if self.kind == "recommended":
+            if not p.advice:
+                return False
+        elif self.kind != "all" and p.kind != self.kind:
             return False
         return not self.text or self.text in f"{p.name} {p.publisher}".lower()
 
@@ -140,8 +157,8 @@ class SizeWorker(QThread):
         for row, path in self.jobs:
             if self._stop:
                 return
-            size = prog.folder_size(path)
-            if size:
+            size = prog.folder_size(path, cancelled=lambda: self._stop)
+            if size and not self._stop:
                 self.sized.emit(row, size)
 
 
@@ -154,12 +171,25 @@ class ProgramsPage(BasePage):
         bar = QHBoxLayout()
         self.search = QLineEdit(clearButtonEnabled=True)
         self.kind = QComboBox()
-        self.kind.setFixedWidth(200)
+        self.kind.setFixedWidth(250)
         self.refresh_btn = QPushButton()
         bar.addWidget(self.search, 1)
         bar.addWidget(self.kind)
         bar.addWidget(self.refresh_btn)
         self.body.addLayout(bar)
+        self.body.addSpacing(8)
+
+        # Aviso de recomendações
+        self.banner = QFrame(objectName="banner")
+        blay = QHBoxLayout(self.banner)
+        blay.setContentsMargins(14, 10, 10, 10)
+        self.banner_text = QLabel(wordWrap=True)
+        self.banner_btn = QPushButton()
+        self.banner_btn.clicked.connect(lambda: self.kind.setCurrentIndex(FILTERS.index("recommended")))
+        blay.addWidget(self.banner_text, 1)
+        blay.addWidget(self.banner_btn)
+        self.banner.hide()
+        self.body.addWidget(self.banner)
         self.body.addSpacing(8)
 
         self.model, self.proxy = ProgramsModel(), ProgramsProxy()
@@ -175,12 +205,16 @@ class ProgramsPage(BasePage):
         self.table.setShowGrid(False)
         self.table.verticalHeader().hide()
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.setWordWrap(False)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.Interactive)
-        header.resizeSection(1, 200)
-        for col in range(2, len(COLUMNS)):
-            header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        header.setMinimumSectionSize(60)
+        # Nome ocupa o espaço livre; colunas de texto longo têm largura fixa ajustável
+        modes = {"name": QHeaderView.Stretch, "advice": QHeaderView.ResizeToContents,
+                 "publisher": QHeaderView.Interactive, "version": QHeaderView.Interactive}
+        for col, key in enumerate(COLUMNS):
+            header.setSectionResizeMode(col, modes.get(key, QHeaderView.ResizeToContents))
+        header.resizeSection(COLUMNS.index("publisher"), 170)
+        header.resizeSection(COLUMNS.index("version"), 110)
         self.body.addWidget(self.table, 1)
 
         foot = QHBoxLayout()
@@ -212,6 +246,12 @@ class ProgramsPage(BasePage):
         super().showEvent(event)
         if not self.model.items and not self.loading:
             self.reload()
+
+    def shutdown(self):
+        """Chamado ao fechar o programa: interrompe o cálculo de tamanhos."""
+        if self.size_worker:
+            self.size_worker.stop()
+            self.size_worker.wait(3000)
 
     def reload(self):
         if self.loading:
@@ -249,12 +289,13 @@ class ProgramsPage(BasePage):
         self.refresh_btn.setText(tr("prog.refresh"))
         self.open_btn.setText(tr("prog.open"))
         self.uninstall_btn.setText(tr("prog.uninstall"))
+        self.banner_btn.setText(tr("prog.banner.show"))
         current = self.kind.currentData() or "all"
         self.kind.blockSignals(True)
         self.kind.clear()
-        for k in ("all", "desktop", "store"):
+        for k in FILTERS:
             self.kind.addItem(tr(f"prog.filter.{k}"), k)
-        self.kind.setCurrentIndex(("all", "desktop", "store").index(current))
+        self.kind.setCurrentIndex(FILTERS.index(current))
         self.kind.blockSignals(False)
         self.model.headerDataChanged.emit(Qt.Horizontal, 0, len(COLUMNS) - 1)
         if self.model.items:
@@ -272,6 +313,10 @@ class ProgramsPage(BasePage):
         if self.size_worker and self.size_worker.isRunning():
             text += "  ·  " + tr("prog.sizing")
         self.status.setText(text)
+        recs = [p for p in self.model.items if p.advice]
+        safe = sum(p.advice.level == "safe" for p in recs)
+        self.banner_text.setText(tr("prog.banner", n=len(recs), safe=safe, opt=len(recs) - safe))
+        self.banner.setVisible(bool(recs) and self.kind.currentData() != "recommended")
 
     def selected(self) -> prog.Program | None:
         rows = self.table.selectionModel().selectedRows()
@@ -323,6 +368,9 @@ class ProgramsPage(BasePage):
             "",
             tr("prog.confirm.store") if p.kind == "store" else tr("prog.confirm.desktop"),
         ]
+        if p.advice:
+            details[2:2] = [f"{tr('prog.col.advice')}: {tr(f'prog.advice.{p.advice.level}')} — "
+                            f"{p.advice.reason(i18n.lang)}", ""]
         if p.sensitive:
             details += ["", "⚠ " + tr("prog.confirm.sensitive")]
         box.setInformativeText("\n".join(details))

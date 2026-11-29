@@ -101,6 +101,13 @@ class MainWindow(QMainWindow):
             self.badge.setToolTip(tr("status.user.tip"))
         self.elevate_btn.setText(tr("btn.elevate"))
 
+    def closeEvent(self, event):
+        for i in range(self.stack.count()):
+            page = self.stack.widget(i)
+            if hasattr(page, "shutdown"):
+                page.shutdown()
+        super().closeEvent(event)
+
     def _elevate(self):
         if admin.relaunch_as_admin():
             self.close()

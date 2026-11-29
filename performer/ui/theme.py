@@ -68,6 +68,8 @@ def stylesheet(c: dict) -> str:
 
     #card {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 10px; }}
     #card QLabel {{ background: transparent; }}
+    #banner {{ background: {c['surface']}; border: 1px solid {c['ok']}; border-radius: 8px; }}
+    #banner QLabel {{ background: transparent; }}
     #cardTitle {{ font-size: 11pt; font-weight: 600; }}
 
     QPushButton {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 6px;
@@ -109,8 +111,12 @@ def stylesheet(c: dict) -> str:
     """
 
 
+current = DARK  # paleta em uso, para widgets que pintam cores próprias
+
+
 def apply(app, theme: str):
-    c = resolve(theme)
+    global current
+    c = current = resolve(theme)
     pal = QPalette()
     for role, key in (
         (QPalette.Window, "bg"), (QPalette.Base, "surface"), (QPalette.AlternateBase, "surface_hover"),
