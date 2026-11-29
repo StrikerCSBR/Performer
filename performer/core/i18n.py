@@ -51,6 +51,58 @@ STRINGS = {
     ),
     "btn.elevate": ("Abrir como administrador", "Run as administrator"),
     "elevate.fail": ("A permissão de administrador não foi concedida.", "Administrator permission was not granted."),
+    # Programas
+    "prog.col.name": ("Nome", "Name"),
+    "prog.col.publisher": ("Fabricante", "Publisher"),
+    "prog.col.version": ("Versão", "Version"),
+    "prog.col.size": ("Tamanho", "Size"),
+    "prog.col.installed": ("Instalado em", "Installed"),
+    "prog.col.source": ("Origem", "Source"),
+    "prog.src.desktop": ("Programa", "Desktop"),
+    "prog.src.store": ("Microsoft Store", "Microsoft Store"),
+    "prog.filter.all": ("Todos", "All"),
+    "prog.filter.desktop": ("Programas", "Desktop programs"),
+    "prog.filter.store": ("Microsoft Store", "Microsoft Store"),
+    "prog.search": ("Buscar por nome ou fabricante…", "Search by name or publisher…"),
+    "prog.refresh": ("Atualizar", "Refresh"),
+    "prog.open": ("Abrir pasta", "Open folder"),
+    "prog.copy": ("Copiar nome", "Copy name"),
+    "prog.uninstall": ("Desinstalar", "Uninstall"),
+    "prog.loading": ("Lendo os programas instalados…", "Reading installed programs…"),
+    "prog.load_error": ("Não foi possível ler a lista: {e}", "Could not read the list: {e}"),
+    "prog.count": ("{n} programas · {size} no total", "{n} programs · {size} total"),
+    "prog.sizing": ("calculando tamanhos…", "calculating sizes…"),
+    "prog.confirm.title": ("Desinstalar “{name}”?", "Uninstall “{name}”?"),
+    "prog.confirm.desktop": (
+        "O desinstalador oficial do programa será aberto. Siga as instruções dele.",
+        "The program's official uninstaller will open. Follow its instructions.",
+    ),
+    "prog.confirm.store": (
+        "O app será removido pelo Windows para a sua conta de usuário.",
+        "Windows will remove the app for your user account.",
+    ),
+    "prog.confirm.sensitive": (
+        "Este item pode ser usado por outros programas ou pelo hardware (drivers, "
+        "bibliotecas). Remova apenas se tiver certeza.",
+        "This item may be used by other programs or hardware (drivers, libraries). "
+        "Remove it only if you are sure.",
+    ),
+    "prog.confirm.cmd": ("Comando que será executado:", "Command that will run:"),
+    "prog.waiting": ("Aguardando o desinstalador de {name}…", "Waiting for {name}'s uninstaller…"),
+    "prog.checking": ("Conferindo se foi removido…", "Checking whether it was removed…"),
+    "prog.removed": ("“{name}” foi desinstalado.", "“{name}” was uninstalled."),
+    "prog.not_removed": (
+        "“{name}” ainda aparece como instalado. O desinstalador pode ter sido cancelado "
+        "ou ainda estar terminando — use “Atualizar” em instantes.",
+        "“{name}” still shows as installed. The uninstaller may have been cancelled or "
+        "may still be finishing — use “Refresh” in a moment.",
+    ),
+    "prog.uac_denied": (
+        "A permissão de administrador foi recusada. Nada foi alterado.",
+        "Administrator permission was declined. Nothing was changed.",
+    ),
+    "prog.failed": ("Não foi possível desinstalar “{name}”:\n{e}", "Could not uninstall “{name}”:\n{e}"),
+    "common.cancel": ("Cancelar", "Cancel"),
     # Configurações
     "set.appearance": ("Aparência", "Appearance"),
     "set.theme": ("Tema", "Theme"),

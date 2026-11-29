@@ -8,6 +8,7 @@ from performer import APP_NAME
 from performer.core import admin
 from performer.core.i18n import i18n, tr
 from performer.ui.pages import PlaceholderPage, SettingsPage
+from performer.ui.programs_page import ProgramsPage
 
 # (chave, etapa em que a página fica pronta)
 PAGES = [
@@ -50,7 +51,8 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.page_keys = []
         for key, stage in PAGES:
-            self._add_page(key, PlaceholderPage(key, stage))
+            page = ProgramsPage() if key == "programs" else PlaceholderPage(key, stage)
+            self._add_page(key, page)
         self.settings_page = SettingsPage(settings)
         self.settings_page.theme_changed.connect(on_theme_change)
         self.settings_page.language_changed.connect(self._change_language)

@@ -83,6 +83,26 @@ def stylesheet(c: dict) -> str:
     QComboBox QAbstractItemView {{ background: {c['surface']}; border: 1px solid {c['border']};
                                    selection-background-color: {c['accent']};
                                    selection-color: {c['accent_text']}; }}
+    QLineEdit {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 6px;
+                 padding: 7px 10px; }}
+    QLineEdit:focus {{ border-color: {c['accent']}; }}
+
+    QTableView {{ background: {c['surface']}; alternate-background-color: {c['bg']};
+                  border: 1px solid {c['border']}; border-radius: 8px;
+                  selection-background-color: {c['accent']}; selection-color: {c['accent_text']}; }}
+    QTableView::item {{ padding: 4px 8px; border: none; }}
+    QHeaderView::section {{ background: {c['surface']}; color: {c['muted']}; border: none;
+                            border-bottom: 1px solid {c['border']}; padding: 8px; font-weight: 600; }}
+    QHeaderView::section:hover {{ color: {c['text']}; }}
+    QTableCornerButton::section {{ background: {c['surface']}; border: none; }}
+
+    QMenu {{ background: {c['surface']}; border: 1px solid {c['border']}; padding: 4px; }}
+    QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
+    QMenu::item:selected {{ background: {c['accent']}; color: {c['accent_text']}; }}
+    QMenu::item:disabled {{ color: {c['muted']}; }}
+    QPushButton:disabled {{ color: {c['muted']}; }}
+    QPushButton#primary:disabled {{ background: {c['border']}; color: {c['muted']}; }}
+
     QScrollBar:vertical {{ background: transparent; width: 10px; }}
     QScrollBar::handle:vertical {{ background: {c['border']}; border-radius: 5px; min-height: 30px; }}
     QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
