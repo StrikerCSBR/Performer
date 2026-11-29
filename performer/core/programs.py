@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from performer.core import winapi
-from performer.core.recommendations import Advice, advise
+from performer.core.recommendations import KEEP, Advice, advise
 
 UNINSTALL = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
 SOURCES = (
@@ -16,13 +16,6 @@ SOURCES = (
     (winreg.HKEY_CURRENT_USER, 0, "user"),
 )
 SKIP_RELEASE_TYPES = {"update", "hotfix", "security update", "service pack"}
-
-# Itens que costumam ser usados por outros programas: pedem atenção extra antes de remover
-SENSITIVE = re.compile(
-    r"visual c\+\+|redistributable|\.net|runtime|directx|driver|nvidia|realtek|intel|amd |"
-    r"chipset|webview2|microsoft edge|windows sdk|vulkan|physx",
-    re.IGNORECASE,
-)
 
 
 @dataclass
@@ -42,7 +35,7 @@ class Program:
     extra: dict = field(default_factory=dict)
 
     @property
-    def advice(self) -> Advice | None:
+    def advice(self) -> Advice:
         return advise(self.kind, self.ident, self.name)
 
     @property
@@ -51,7 +44,8 @@ class Program:
 
     @property
     def sensitive(self) -> bool:
-        return bool(SENSITIVE.search(f"{self.name} {self.publisher}"))
+        """Necessário ao Windows, a drivers ou a outros programas: pede atenção extra."""
+        return self.advice.level == KEEP
 
 
 # ---------------------------------------------------------------- leitura

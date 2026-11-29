@@ -1,13 +1,19 @@
-"""Recomendações de remoção: lista curada e conservadora.
+"""Classificação de cada programa quanto à remoção.
 
-Só entram itens conhecidos. Na dúvida, o item fica de fora — o Performer nunca recomenda
-remover Xbox/serviços de jogos, Loja, extensões de mídia, drivers ou componentes do sistema.
+Três níveis:
+- SAFE ("Pode remover"): dispensável para quase todo mundo (pré-instalados sem uso).
+- OPTIONAL ("Remova se não usa"): tudo o que o Windows não precisa para funcionar.
+- KEEP ("Manter"): necessário ao Windows, aos drivers ou a outros programas.
+
+Na dúvida sobre um componente do sistema, o item fica como KEEP.
 """
 import re
 from dataclasses import dataclass
 
-SAFE = "safe"          # pode remover sem impacto no uso normal
-OPTIONAL = "optional"  # remova se você não usa
+SAFE = "safe"
+OPTIONAL = "optional"
+KEEP = "keep"
+LEVELS = (SAFE, OPTIONAL, KEEP)
 
 
 @dataclass(frozen=True)
@@ -24,9 +30,58 @@ def _a(level, pt, en):
     return Advice(level, pt, en)
 
 
-# Apps da Microsoft Store, pelo nome do pacote (Get-AppxPackage .Name)
+GENERIC = _a(OPTIONAL, "Não é necessário para o Windows funcionar. Remova se não usa.",
+             "Windows doesn't need it to work. Remove it if you don't use it.")
+
+# ------------------------------------------------------------------ motivos reutilizados
+_RUNTIME = _a(KEEP, "Biblioteca usada por outros programas e jogos. Remover pode impedir que eles abram.",
+              "Library used by other programs and games. Removing it may stop them from opening.")
+_DRIVER = _a(KEEP, "Driver ou componente de hardware. Remover pode fazer um dispositivo parar de funcionar.",
+             "Driver or hardware component. Removing it may stop a device from working.")
+_SYSTEM = _a(KEEP, "Componente do Windows. Necessário para o sistema funcionar corretamente.",
+             "Windows component. Needed for the system to work properly.")
+_BASIC = _a(KEEP, "App básico do Windows (abre arquivos, capturas, cálculos). Sem ele, alguns arquivos "
+                  "ficam sem programa para abrir.",
+            "Basic Windows app (opens files, screenshots, calculations). Without it, some files have "
+            "no app to open them.")
+_CODEC = _a(KEEP, "Extensão de mídia: permite ao Windows abrir vídeos e imagens nesse formato.",
+            "Media extension: lets Windows open videos and images in this format.")
+_GAMES = _a(KEEP, "Usado pelos jogos para login Xbox e conquistas. Remover pode impedir jogos de abrir.",
+            "Used by games for Xbox sign-in and achievements. Removing it may stop games from opening.")
+_OFFICE = _a(KEEP, "Componente do Office instalado. Só sai junto com o Office.",
+             "Component of the installed Office. Only remove it together with Office.")
+
+# ------------------------------------------------------------------ apps da Store (nome do pacote)
 STORE = {
-    # Pré-instalados que quase ninguém usa
+    # Manter
+    "Microsoft.WindowsStore": _a(KEEP, "Microsoft Store: necessária para instalar e atualizar apps.",
+                                 "Microsoft Store: needed to install and update apps."),
+    "Microsoft.StorePurchaseApp": _a(KEEP, "Compras da Microsoft Store.", "Microsoft Store purchases."),
+    "Microsoft.DesktopAppInstaller": _a(KEEP, "Instalador de apps e winget do Windows.",
+                                        "Windows app installer and winget."),
+    "Microsoft.Winget.Source": _a(KEEP, "Catálogo do winget, usado para instalar e atualizar programas.",
+                                  "winget catalog, used to install and update programs."),
+    "Microsoft.MicrosoftEdge.Stable": _a(KEEP, "O Windows depende do Edge para várias funções.",
+                                         "Windows relies on Edge for several features."),
+    "Microsoft.ApplicationCompatibilityEnhancements": _SYSTEM,
+    "Microsoft.StartExperiencesApp": _SYSTEM,
+    "aimgr": _SYSTEM,
+    "AIToolkit.Inference.Agent": _SYSTEM,
+    "Microsoft.Windows.Photos": _BASIC,
+    "Microsoft.WindowsNotepad": _BASIC,
+    "Microsoft.Paint": _BASIC,
+    "Microsoft.WindowsCalculator": _BASIC,
+    "Microsoft.ScreenSketch": _BASIC,
+    "Microsoft.ZuneMusic": _BASIC,
+    "Microsoft.WindowsCamera": _BASIC,
+    "Microsoft.WindowsTerminal": _BASIC,
+    "Microsoft.Xbox.TCUI": _GAMES,
+    "Microsoft.XboxIdentityProvider": _GAMES,
+    "NVIDIACorp.NVIDIAControlPanel": _a(KEEP, "Painel de controle do driver da placa de vídeo NVIDIA.",
+                                        "NVIDIA graphics driver control panel."),
+    "Microsoft.Office.ActionsServer": _OFFICE,
+    "Microsoft.OfficePushNotificationUtility": _OFFICE,
+    # Pode remover: pré-instalados que quase ninguém usa
     "Microsoft.BingNews": _a(SAFE, "Notícias do MSN pré-instaladas.", "Preinstalled MSN news."),
     "Microsoft.BingWeather": _a(SAFE, "Previsão do tempo pré-instalada; o navegador ou o celular fazem o mesmo.",
                                 "Preinstalled weather app; your browser or phone does the same."),
@@ -55,58 +110,95 @@ STORE = {
     "Microsoft.OneConnect": _a(SAFE, "Planos de dados móveis, sem uso em PC.", "Mobile data plans, unused on PCs."),
     "Microsoft.549981C3F5F10": _a(SAFE, "Cortana, descontinuada.", "Cortana, discontinued."),
     "Microsoft.Windows.DevHome": _a(SAFE, "Dev Home foi descontinuado pela Microsoft.", "Dev Home was discontinued by Microsoft."),
-    # Úteis para alguns, dispensáveis para outros
+    # Remova se não usa — com motivo específico
     "Clipchamp.Clipchamp": _a(OPTIONAL, "Editor de vídeo simples. Remova se usa outro editor (ex.: DaVinci).",
                               "Simple video editor. Remove if you use another editor (e.g. DaVinci)."),
-    "Microsoft.Todos": _a(OPTIONAL, "Lista de tarefas. Remova se não usa.", "Task list. Remove if unused."),
-    "Microsoft.PowerAutomateDesktop": _a(OPTIONAL, "Automação de tarefas. Remova se não usa.",
-                                         "Task automation. Remove if unused."),
-    "Microsoft.OutlookForWindows": _a(OPTIONAL, "Novo Outlook. Remova se usa o e-mail pelo navegador ou outro programa.",
-                                      "New Outlook. Remove if you use webmail or another client."),
-    "Microsoft.WindowsSoundRecorder": _a(OPTIONAL, "Gravador de som. Remova se não usa.", "Sound recorder. Remove if unused."),
+    "Microsoft.GamingApp": _a(OPTIONAL, "App Xbox: necessário para Game Pass e jogos da Microsoft Store.",
+                              "Xbox app: needed for Game Pass and Microsoft Store games."),
+    "Microsoft.XboxGamingOverlay": _a(OPTIONAL, "Xbox Game Bar (Win+G): gravação e capturas em jogos.",
+                                      "Xbox Game Bar (Win+G): in-game recording and screenshots."),
+    "Microsoft.XboxSpeechToTextOverlay": _a(OPTIONAL, "Legendas de voz em chats de jogos (acessibilidade).",
+                                            "Voice captions for game chat (accessibility)."),
+    "MicrosoftWindows.Client.WebExperience": _a(OPTIONAL, "Widgets da barra de tarefas (notícias, clima).",
+                                                "Taskbar widgets (news, weather)."),
+    "Microsoft.WidgetsPlatformRuntime": _a(OPTIONAL, "Base dos Widgets. Só é usada se você usa os Widgets.",
+                                           "Widgets runtime. Only used if you use Widgets."),
+    "Microsoft.BingSearch": _a(OPTIONAL, "Resultados do Bing na pesquisa do menu Iniciar.",
+                               "Bing results in Start menu search."),
     "Microsoft.YourPhone": _a(OPTIONAL, "Vincular ao Celular. Remova se não conecta o celular ao PC.",
                               "Phone Link. Remove if you don't connect your phone."),
-    "MSTeams": _a(OPTIONAL, "Teams pessoal. Remova se não usa.", "Personal Teams. Remove if unused."),
-    "MicrosoftTeams": _a(OPTIONAL, "Teams pessoal. Remova se não usa.", "Personal Teams. Remove if unused."),
+    "MicrosoftWindows.CrossDevice": _a(OPTIONAL, "Integração com o celular (parte do Vincular ao Celular).",
+                                       "Phone integration (part of Phone Link)."),
+    "Microsoft.OneDriveSync": _a(OPTIONAL, "Sincronização do OneDrive. Remova se não usa o OneDrive.",
+                                 "OneDrive sync. Remove if you don't use OneDrive."),
+    "Microsoft.OneDrive.Photos": _a(OPTIONAL, "Fotos do OneDrive. Remova se não usa o OneDrive.",
+                                    "OneDrive photos. Remove if you don't use OneDrive."),
     "MicrosoftCorporationII.QuickAssist": _a(OPTIONAL, "Assistência remota. Remova se ninguém acessa seu PC para ajudar.",
                                              "Remote assistance. Remove if nobody helps you remotely."),
-    "MicrosoftCorporationII.MicrosoftFamily": _a(OPTIONAL, "Controle dos pais. Remova se não usa.",
-                                                 "Parental controls. Remove if unused."),
-    "Microsoft.Copilot": _a(OPTIONAL, "Assistente Copilot. Remova se não usa.", "Copilot assistant. Remove if unused."),
-    "Microsoft.WindowsAlarms": _a(OPTIONAL, "Relógio e alarmes. Remova se não usa.", "Clock & alarms. Remove if unused."),
+    "WinRAR.ShellExtension": _a(OPTIONAL, "Menu do botão direito do WinRAR. Sai junto com o WinRAR.",
+                                "WinRAR right-click menu. Goes away together with WinRAR."),
+    "MicrosoftCorporationII.WindowsHDRCalibration": _a(OPTIONAL, "Calibração de HDR. Só útil com monitor HDR.",
+                                                       "HDR calibration. Only useful with an HDR monitor."),
 }
 
-# Prefixos de pacotes de terceiros que vêm pré-instalados (jogos, redes sociais)
+STORE_KEEP_PATTERNS = [
+    (re.compile(r"^Microsoft\..*Extensions?$", re.I), _CODEC),
+    (re.compile(r"^Microsoft\.LanguageExperiencePack"), _a(KEEP, "Idioma do Windows.", "Windows display language.")),
+    (re.compile(r"^Microsoft\.Ink\.Handwriting"), _a(KEEP, "Reconhecimento de escrita do Windows.",
+                                                     "Windows handwriting recognition.")),
+    (re.compile(r"WinAppRuntime|WindowsAppRuntime|VCLibs|NET\.Native|UI\.Xaml"), _RUNTIME),
+]
+
 STORE_PREFIXES = {
     "king.com.": _a(SAFE, "Jogo pré-instalado (Candy Crush e similares).", "Preinstalled game (Candy Crush etc.)."),
-    "Disney.": _a(OPTIONAL, "Atalho pré-instalado. Remova se não usa.", "Preinstalled shortcut. Remove if unused."),
-    "BytedancePte.Ltd.TikTok": _a(OPTIONAL, "Atalho pré-instalado. Remova se não usa.", "Preinstalled shortcut. Remove if unused."),
-    "Facebook.": _a(OPTIONAL, "Atalho pré-instalado. Remova se não usa.", "Preinstalled shortcut. Remove if unused."),
-    "AmazonVideo.PrimeVideo": _a(OPTIONAL, "Atalho pré-instalado. Remova se não usa.", "Preinstalled shortcut. Remove if unused."),
 }
 
-# Programas tradicionais, pelo nome exibido
-DESKTOP = [
-    (re.compile(r"\bmcafee\b", re.I), _a(OPTIONAL,
-     "Antivírus pré-instalado. O Windows Defender já protege — remova se não é assinante.",
-     "Preinstalled antivirus. Windows Defender already protects you — remove if you're not subscribed.")),
-    (re.compile(r"\bnorton\b", re.I), _a(OPTIONAL,
-     "Antivírus pré-instalado. O Windows Defender já protege — remova se não é assinante.",
-     "Preinstalled antivirus. Windows Defender already protects you — remove if you're not subscribed.")),
+# ------------------------------------------------------------------ programas tradicionais (nome exibido)
+DESKTOP_KEEP = [
+    (re.compile(r"visual c\+\+|redistributable|\.net (runtime|framework)|desktop runtime|"
+                r"directx|webview2|windows app runtime|vulkan run|physx|gameinput", re.I), _RUNTIME),
+    (re.compile(r"\bdriver\b|pacote de driver|chipset|realtek|intel\(r\)|amd software|"
+                r"\bwinusb\b|libusb", re.I), _DRIVER),
+    (re.compile(r"^microsoft edge$|update health tools|^fotos$|^photos$", re.I), _SYSTEM),
+]
+
+DESKTOP_SPECIFIC = [
+    (re.compile(r"assistente de instala[cç][aã]o do windows|windows 11 installation assistant", re.I),
+     _a(SAFE, "Só serve para atualizar para o Windows 11 — você já está nele.",
+        "Only used to upgrade to Windows 11 — you're already on it.")),
     (re.compile(r"wildtangent", re.I), _a(SAFE, "Jogos com anúncios pré-instalados.", "Preinstalled ad-supported games.")),
     (re.compile(r"booking\.com", re.I), _a(SAFE, "Atalho de propaganda pré-instalado.", "Preinstalled ad shortcut.")),
+    (re.compile(r"\bmcafee\b|\bnorton\b", re.I), _a(OPTIONAL,
+     "Antivírus pré-instalado. O Windows Defender já protege — remova se não é assinante.",
+     "Preinstalled antivirus. Windows Defender already protects you — remove if you're not subscribed.")),
+    (re.compile(r"\baura\b|armoury crate|rog live|asus framework|gamesdk service", re.I), _a(OPTIONAL,
+     "Software da ASUS para iluminação RGB e ajustes da placa-mãe. Remova se não usa esses recursos.",
+     "ASUS software for RGB lighting and motherboard tweaks. Remove if you don't use those features.")),
+    (re.compile(r"^microsoft onedrive$", re.I), _a(OPTIONAL,
+     "Sincronização de arquivos na nuvem. Remova se não usa o OneDrive.",
+     "Cloud file sync. Remove if you don't use OneDrive.")),
+    (re.compile(r"^nvidia app|geforce experience|frameview", re.I), _a(OPTIONAL,
+     "Ferramenta extra da NVIDIA (o driver continua funcionando sem ela). Útil para atualizar o driver "
+     "e gravar jogos.",
+     "Extra NVIDIA tool (the driver keeps working without it). Useful for driver updates and game capture.")),
 ]
 
 
-def advise(kind: str, ident: str, name: str) -> Advice | None:
+def advise(kind: str, ident: str, name: str) -> Advice:
     if kind == "store":
         if ident in STORE:
             return STORE[ident]
+        for pattern, advice in STORE_KEEP_PATTERNS:
+            if pattern.search(ident):
+                return advice
         for prefix, advice in STORE_PREFIXES.items():
             if ident.startswith(prefix):
                 return advice
-        return None
-    for pattern, advice in DESKTOP:
+        return GENERIC
+    for pattern, advice in DESKTOP_KEEP:
         if pattern.search(name):
             return advice
-    return None
+    for pattern, advice in DESKTOP_SPECIFIC:
+        if pattern.search(name):
+            return advice
+    return GENERIC

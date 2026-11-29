@@ -19,8 +19,9 @@ from performer.ui import theme
 from performer.ui.pages import BasePage
 
 COLUMNS = ("name", "advice", "publisher", "version", "size", "installed", "source")
-FILTERS = ("all", "recommended", "desktop", "store")
-ADVICE_ORDER = {"safe": 0, "optional": 1}
+FILTERS = ("all", "safe", "optional", "keep", "desktop", "store")
+ADVICE_ORDER = {"safe": 0, "optional": 1, "keep": 2}
+ADVICE_COLOR = {"safe": "ok", "optional": "warn", "keep": "muted"}
 
 
 def human_size(n: int) -> str:
@@ -89,12 +90,12 @@ class ProgramsModel(QAbstractTableModel):
         advice = p.advice
         if col == "advice":
             if role == Qt.DisplayRole:
-                return tr(f"prog.advice.{advice.level}") if advice else ""
+                return tr(f"prog.advice.{advice.level}")
             if role == Qt.UserRole:
-                return ADVICE_ORDER[advice.level] if advice else 9
-            if role == Qt.ForegroundRole and advice:
-                return QColor(theme.current["ok" if advice.level == "safe" else "warn"])
-            if role == Qt.ToolTipRole and advice:
+                return ADVICE_ORDER[advice.level]
+            if role == Qt.ForegroundRole:
+                return QColor(theme.current[ADVICE_COLOR[advice.level]])
+            if role == Qt.ToolTipRole:
                 return advice.reason(i18n.lang)
             return None
         if role == Qt.DisplayRole:
@@ -112,7 +113,7 @@ class ProgramsModel(QAbstractTableModel):
         if role == Qt.DecorationRole and col == "name":
             return self._icon(p)
         if role == Qt.ToolTipRole and col == "name":
-            return f"{p.location or p.name}\n\n{advice.reason(i18n.lang)}" if advice else (p.location or p.name)
+            return f"{p.location or p.name}\n\n{advice.reason(i18n.lang)}"
         if role == Qt.TextAlignmentRole and col == "size":
             return int(Qt.AlignRight | Qt.AlignVCenter)
         return None
@@ -133,8 +134,8 @@ class ProgramsProxy(QSortFilterProxyModel):
 
     def filterAcceptsRow(self, row, parent):
         p = self.sourceModel().items[row]
-        if self.kind == "recommended":
-            if not p.advice:
+        if self.kind in ADVICE_ORDER:
+            if p.advice.level != self.kind:
                 return False
         elif self.kind != "all" and p.kind != self.kind:
             return False
@@ -185,7 +186,7 @@ class ProgramsPage(BasePage):
         blay.setContentsMargins(14, 10, 10, 10)
         self.banner_text = QLabel(wordWrap=True)
         self.banner_btn = QPushButton()
-        self.banner_btn.clicked.connect(lambda: self.kind.setCurrentIndex(FILTERS.index("recommended")))
+        self.banner_btn.clicked.connect(lambda: self.kind.setCurrentIndex(FILTERS.index("safe")))
         blay.addWidget(self.banner_text, 1)
         blay.addWidget(self.banner_btn)
         self.banner.hide()
@@ -313,10 +314,12 @@ class ProgramsPage(BasePage):
         if self.size_worker and self.size_worker.isRunning():
             text += "  ·  " + tr("prog.sizing")
         self.status.setText(text)
-        recs = [p for p in self.model.items if p.advice]
-        safe = sum(p.advice.level == "safe" for p in recs)
-        self.banner_text.setText(tr("prog.banner", n=len(recs), safe=safe, opt=len(recs) - safe))
-        self.banner.setVisible(bool(recs) and self.kind.currentData() != "recommended")
+        counts = {level: 0 for level in ADVICE_ORDER}
+        for p in self.model.items:
+            counts[p.advice.level] += 1
+        self.banner_text.setText(tr("prog.banner", safe=counts["safe"], opt=counts["optional"],
+                                    keep=counts["keep"]))
+        self.banner.setVisible(bool(self.model.items) and self.kind.currentData() not in ADVICE_ORDER)
 
     def selected(self) -> prog.Program | None:
         rows = self.table.selectionModel().selectedRows()
@@ -368,9 +371,8 @@ class ProgramsPage(BasePage):
             "",
             tr("prog.confirm.store") if p.kind == "store" else tr("prog.confirm.desktop"),
         ]
-        if p.advice:
-            details[2:2] = [f"{tr('prog.col.advice')}: {tr(f'prog.advice.{p.advice.level}')} — "
-                            f"{p.advice.reason(i18n.lang)}", ""]
+        details[2:2] = [f"{tr('prog.col.advice')}: {tr(f'prog.advice.{p.advice.level}')} — "
+                        f"{p.advice.reason(i18n.lang)}", ""]
         if p.sensitive:
             details += ["", "⚠ " + tr("prog.confirm.sensitive")]
         box.setInformativeText("\n".join(details))

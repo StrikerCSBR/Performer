@@ -67,14 +67,17 @@ STRINGS = {
     "prog.col.advice": ("Recomendação", "Recommendation"),
     "prog.advice.safe": ("Pode remover", "Safe to remove"),
     "prog.advice.optional": ("Remova se não usa", "Remove if unused"),
-    "prog.filter.recommended": ("Recomendados para remover", "Recommended to remove"),
+    "prog.advice.keep": ("Manter", "Keep"),
+    "prog.filter.safe": ("Pode remover", "Safe to remove"),
+    "prog.filter.optional": ("Remova se não usa", "Remove if unused"),
+    "prog.filter.keep": ("Manter", "Keep"),
     "prog.banner": (
-        "{n} itens podem ser removidos: {safe} sem impacto no uso normal e {opt} que só "
-        "fazem falta se você usar. Passe o mouse sobre a recomendação para ver o motivo.",
-        "{n} items can be removed: {safe} with no impact on normal use and {opt} you only "
-        "need if you use them. Hover a recommendation to see why.",
+        "{safe} podem sair sem impacto · {opt} não são necessários ao Windows (remova se não "
+        "usa) · {keep} devem ser mantidos. Passe o mouse sobre a recomendação para ver o motivo.",
+        "{safe} can go with no impact · {opt} aren't needed by Windows (remove if unused) · "
+        "{keep} should be kept. Hover a recommendation to see why.",
     ),
-    "prog.banner.show": ("Ver recomendações", "Show recommendations"),
+    "prog.banner.show": ("Ver os que podem sair", "Show safe to remove"),
     "prog.filter.all": ("Todos", "All"),
     "prog.filter.desktop": ("Programas", "Desktop programs"),
     "prog.filter.store": ("Microsoft Store", "Microsoft Store"),
@@ -97,10 +100,10 @@ STRINGS = {
         "Windows will remove the app for your user account.",
     ),
     "prog.confirm.sensitive": (
-        "Este item pode ser usado por outros programas ou pelo hardware (drivers, "
-        "bibliotecas). Remova apenas se tiver certeza.",
-        "This item may be used by other programs or hardware (drivers, libraries). "
-        "Remove it only if you are sure.",
+        "ATENÇÃO: o Performer recomenda MANTER este item. Removê-lo pode fazer o Windows, "
+        "um dispositivo ou outros programas pararem de funcionar. Continue apenas se tiver certeza.",
+        "WARNING: Performer recommends KEEPING this item. Removing it may break Windows, a "
+        "device or other programs. Continue only if you are sure.",
     ),
     "prog.confirm.cmd": ("Comando que será executado:", "Command that will run:"),
     "prog.waiting": ("Aguardando o desinstalador de {name}…", "Waiting for {name}'s uninstaller…"),
