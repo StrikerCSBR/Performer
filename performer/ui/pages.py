@@ -1,0 +1,116 @@
+"""Páginas do programa. Cada aba real substitui seu PlaceholderPage na etapa correspondente."""
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QComboBox, QFormLayout, QFrame, QLabel, QVBoxLayout, QWidget,
+)
+
+from performer import APP_NAME, __version__
+from performer.core.i18n import LANG_NAMES, i18n, tr
+from performer.core.settings import LANGUAGES, THEMES
+
+
+class BasePage(QWidget):
+    """Cabeçalho padrão (título + descrição) com troca de idioma automática."""
+
+    def __init__(self, key: str):
+        super().__init__()
+        self.key = key
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(32, 28, 32, 28)
+        self.body.setSpacing(6)
+        self.title = QLabel(objectName="pageTitle")
+        self.desc = QLabel(objectName="muted", wordWrap=True)
+        self.body.addWidget(self.title)
+        self.body.addWidget(self.desc)
+        self.body.addSpacing(18)
+        i18n.changed.connect(self._retranslate)
+
+    def _retranslate(self):
+        self.title.setText(tr(f"nav.{self.key}"))
+        self.desc.setText(tr(f"desc.{self.key}"))
+        self.retranslate()
+
+    def retranslate(self):
+        """Subclasses atualizam os próprios textos aqui."""
+
+
+def card() -> tuple[QFrame, QVBoxLayout]:
+    frame = QFrame(objectName="card")
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(20, 18, 20, 18)
+    layout.setSpacing(10)
+    return frame, layout
+
+
+class PlaceholderPage(BasePage):
+    def __init__(self, key: str, stage: int):
+        super().__init__(key)
+        self.stage = stage
+        frame, lay = card()
+        self.soon = QLabel(objectName="muted", alignment=Qt.AlignCenter)
+        lay.addWidget(self.soon)
+        frame.setMinimumHeight(160)
+        self.body.addWidget(frame)
+        self.body.addStretch()
+        self._retranslate()
+
+    def retranslate(self):
+        self.soon.setText(tr("soon", n=self.stage))
+
+
+class SettingsPage(BasePage):
+    theme_changed = Signal(str)
+    language_changed = Signal(str)
+
+    def __init__(self, settings):
+        super().__init__("settings")
+        self.settings = settings
+
+        frame, lay = card()
+        self.appearance = QLabel(objectName="cardTitle")
+        lay.addWidget(self.appearance)
+        form = QFormLayout()
+        form.setHorizontalSpacing(24)
+        form.setVerticalSpacing(12)
+        self.theme_label, self.lang_label = QLabel(), QLabel()
+        self.theme_combo, self.lang_combo = QComboBox(), QComboBox()
+        for combo in (self.theme_combo, self.lang_combo):
+            combo.setMaximumWidth(280)
+        for lang in LANGUAGES:
+            self.lang_combo.addItem(LANG_NAMES[lang], lang)
+        self.lang_combo.setCurrentIndex(LANGUAGES.index(settings.language))
+        form.addRow(self.theme_label, self.theme_combo)
+        form.addRow(self.lang_label, self.lang_combo)
+        lay.addLayout(form)
+        self.body.addWidget(frame)
+        self.body.addSpacing(12)
+
+        about, alay = card()
+        self.about_title = QLabel(objectName="cardTitle")
+        self.version = QLabel(objectName="muted")
+        self.principle = QLabel(wordWrap=True)
+        for w in (self.about_title, self.version, self.principle):
+            alay.addWidget(w)
+        self.body.addWidget(about)
+        self.body.addStretch()
+
+        self.theme_combo.currentIndexChanged.connect(
+            lambda: self.theme_changed.emit(self.theme_combo.currentData()))
+        self.lang_combo.currentIndexChanged.connect(
+            lambda: self.language_changed.emit(self.lang_combo.currentData()))
+        self._retranslate()
+
+    def retranslate(self):
+        self.appearance.setText(tr("set.appearance"))
+        self.theme_label.setText(tr("set.theme"))
+        self.lang_label.setText(tr("set.language"))
+        self.about_title.setText(f"{tr('set.about')} — {APP_NAME}")
+        self.version.setText(tr("set.version", v=__version__))
+        self.principle.setText(tr("set.principle"))
+        # Recria as opções de tema no idioma atual sem disparar mudança
+        self.theme_combo.blockSignals(True)
+        self.theme_combo.clear()
+        for theme in THEMES:
+            self.theme_combo.addItem(tr(f"set.theme.{theme}"), theme)
+        self.theme_combo.setCurrentIndex(THEMES.index(self.settings.theme))
+        self.theme_combo.blockSignals(False)

@@ -1,0 +1,104 @@
+"""Temas claro e escuro. Cores definidas uma única vez como tokens."""
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QGuiApplication, QPalette
+
+DARK = {
+    "bg": "#111317",
+    "sidebar": "#0b0d10",
+    "surface": "#1a1d23",
+    "surface_hover": "#232730",
+    "border": "#2a2f38",
+    "text": "#e7e9ec",
+    "muted": "#959ca6",
+    "accent": "#e5484d",
+    "accent_hover": "#f05a5f",
+    "accent_text": "#ffffff",
+    "ok": "#3dd68c",
+    "warn": "#f5a524",
+}
+
+LIGHT = {
+    "bg": "#f6f7f9",
+    "sidebar": "#ffffff",
+    "surface": "#ffffff",
+    "surface_hover": "#eef0f3",
+    "border": "#dde1e6",
+    "text": "#16181d",
+    "muted": "#5f6773",
+    "accent": "#d4343a",
+    "accent_hover": "#bb2a30",
+    "accent_text": "#ffffff",
+    "ok": "#18794e",
+    "warn": "#ad5700",
+}
+
+
+def system_is_dark() -> bool:
+    return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+
+
+def resolve(theme: str) -> dict:
+    if theme == "dark":
+        return DARK
+    if theme == "light":
+        return LIGHT
+    return DARK if system_is_dark() else LIGHT
+
+
+def stylesheet(c: dict) -> str:
+    return f"""
+    QWidget {{ background: {c['bg']}; color: {c['text']}; font-size: 10pt; }}
+    QToolTip {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; padding: 4px; }}
+
+    #sidebar {{ background: {c['sidebar']}; border-right: 1px solid {c['border']}; }}
+    #sidebar QLabel, #sidebar QListWidget {{ background: transparent; }}
+    #brand {{ font-size: 13pt; font-weight: 700; }}
+    #brandSub {{ color: {c['accent']}; font-size: 9pt; font-weight: 600; letter-spacing: 2px; }}
+
+    #nav {{ border: none; outline: none; }}
+    #nav::item {{ padding: 9px 12px; border-radius: 6px; margin: 1px 0; color: {c['muted']}; }}
+    #nav::item:hover {{ background: {c['surface_hover']}; color: {c['text']}; }}
+    #nav::item:selected {{ background: {c['surface_hover']}; color: {c['text']};
+                           border-left: 3px solid {c['accent']}; }}
+
+    #pageTitle {{ font-size: 18pt; font-weight: 700; }}
+    #muted {{ color: {c['muted']}; }}
+    #badgeAdmin {{ color: {c['ok']}; font-weight: 600; }}
+    #badgeUser {{ color: {c['warn']}; font-weight: 600; }}
+
+    #card {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 10px; }}
+    #card QLabel {{ background: transparent; }}
+    #cardTitle {{ font-size: 11pt; font-weight: 600; }}
+
+    QPushButton {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 6px;
+                   padding: 7px 14px; }}
+    QPushButton:hover {{ background: {c['surface_hover']}; }}
+    QPushButton#primary {{ background: {c['accent']}; color: {c['accent_text']}; border: none; font-weight: 600; }}
+    QPushButton#primary:hover {{ background: {c['accent_hover']}; }}
+
+    QComboBox {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 6px;
+                 padding: 6px 10px; min-width: 180px; }}
+    QComboBox:hover {{ border-color: {c['accent']}; }}
+    QComboBox::drop-down {{ border: none; width: 26px; }}
+    QComboBox QAbstractItemView {{ background: {c['surface']}; border: 1px solid {c['border']};
+                                   selection-background-color: {c['accent']};
+                                   selection-color: {c['accent_text']}; }}
+    QScrollBar:vertical {{ background: transparent; width: 10px; }}
+    QScrollBar::handle:vertical {{ background: {c['border']}; border-radius: 5px; min-height: 30px; }}
+    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+    """
+
+
+def apply(app, theme: str):
+    c = resolve(theme)
+    pal = QPalette()
+    for role, key in (
+        (QPalette.Window, "bg"), (QPalette.Base, "surface"), (QPalette.AlternateBase, "surface_hover"),
+        (QPalette.Text, "text"), (QPalette.WindowText, "text"), (QPalette.Button, "surface"),
+        (QPalette.ButtonText, "text"), (QPalette.Highlight, "accent"),
+        (QPalette.HighlightedText, "accent_text"), (QPalette.ToolTipBase, "surface"),
+        (QPalette.ToolTipText, "text"), (QPalette.PlaceholderText, "muted"),
+    ):
+        pal.setColor(role, QColor(c[key]))
+    app.setPalette(pal)
+    app.setStyleSheet(stylesheet(c))
