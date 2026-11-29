@@ -14,6 +14,7 @@ from performer.core import modes as md
 from performer.core import programs as prog
 from performer.core.i18n import i18n, tr
 from performer.core.tasks import run_async
+from performer.ui import theme
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import fold
 
@@ -217,12 +218,17 @@ class ModesPage(BasePage):
     def _build_cards(self):
         while self.grid.count():
             item = self.grid.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            widget = item.widget()
+            if widget:
+                widget.hide()          # some na hora (deleteLater só roda depois)
+                widget.setParent(None)
+                widget.deleteLater()
         self.cards = {}
-        for i, mid in enumerate(self.configs):
+        # Posição 0: o modo Normal (de fábrica, não pode ser excluído)
+        self.grid.addWidget(self._make_normal_card(), 0, 0)
+        for i, mid in enumerate(self.configs, start=1):
             self.grid.addWidget(self._make_card(mid), i // COLUMNS, i % COLUMNS)
-        n = len(self.configs)
+        n = len(self.configs) + 1
         self.new_btn = QPushButton(objectName="newMode")
         self.new_btn.setMinimumHeight(120)
         self.new_btn.clicked.connect(self._new_mode)
@@ -232,6 +238,28 @@ class ModesPage(BasePage):
         self.grid.setRowStretch(n // COLUMNS + 1, 1)
         self._update_texts()
         self._refresh_active()
+
+    def _make_normal_card(self):
+        frame = QFrame(objectName="card")
+        frame.setMinimumHeight(250)
+        lay = QVBoxLayout(frame)
+        lay.setContentsMargins(20, 18, 20, 18)
+        lay.setSpacing(8)
+        title = QLabel(objectName="cardTitle")
+        desc = QLabel(objectName="muted", wordWrap=True)
+        state = QLabel(wordWrap=True)
+        state.setTextFormat(Qt.RichText)
+        btn = QPushButton(objectName="primary")
+        btn.clicked.connect(self._restore)
+        btns = QHBoxLayout()
+        btns.addStretch()
+        btns.addWidget(btn)
+        for w in (title, desc, state):
+            lay.addWidget(w)
+        lay.addStretch()
+        lay.addLayout(btns)
+        self.normal = dict(title=title, desc=desc, state=state, btn=btn)
+        return frame
 
     def _make_card(self, mid):
         frame = QFrame(objectName="card")
@@ -314,6 +342,9 @@ class ModesPage(BasePage):
         return "<br>".join(lines)
 
     def _update_texts(self):
+        if hasattr(self, "normal"):
+            self.normal["title"].setText("🏠  " + tr("modes.normal"))
+            self.normal["desc"].setText(tr("modes.normal.desc"))
         for mid, w in self.cards.items():
             cfg = self.configs[mid]
             w["title"].setText(mode_label(mid, cfg))
@@ -334,12 +365,18 @@ class ModesPage(BasePage):
 
     def _refresh_active(self):
         state = md.active_state()
+        for w in self.cards.values():
+            w["act"].setText(tr("modes.activate"))
         if not state:
             self.active_card.hide()
             self._stop_boost()
             for w in self.cards.values():
                 w["act"].setEnabled(not self.working)
                 w["delete"].setEnabled(True)
+            if hasattr(self, "normal"):
+                self.normal["state"].setText(f"<b style='color:{theme.current['ok']}'>✓ {tr('modes.normal.inuse')}</b>")
+                self.normal["btn"].setText(tr("modes.normal.active"))
+                self.normal["btn"].setEnabled(False)
             return
         mode = state.get("mode", "")
         cfg = self.configs.get(mode)
@@ -357,6 +394,12 @@ class ModesPage(BasePage):
         for m, w in self.cards.items():
             w["act"].setEnabled(not self.working and m != mode)
             w["delete"].setEnabled(m != mode)  # não dá para excluir o modo ativo
+            if m == mode:
+                w["act"].setText("✓ " + tr("modes.normal.active"))
+        if hasattr(self, "normal"):
+            self.normal["state"].setText(tr("modes.normal.other", mode=label))
+            self.normal["btn"].setText(tr("modes.restore"))
+            self.normal["btn"].setEnabled(not self.working)
         if cfg and cfg.boost_apps and cfg.apps:
             if self.boost_mode != mode:
                 self.booster.set_apps([a.folder for a in cfg.apps])
@@ -515,6 +558,7 @@ class ModesPage(BasePage):
         self.working = busy
         self.restore_btn.setEnabled(not busy)
         self.new_btn.setEnabled(not busy)
+        self.normal["btn"].setEnabled(not busy and bool(md.active_state()))
         for w in self.cards.values():
             w["act"].setEnabled(not busy)
             w["cfg"].setEnabled(not busy)

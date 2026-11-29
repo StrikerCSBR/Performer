@@ -164,6 +164,14 @@ STRINGS = {
     "modes.loading": ("Lendo programas instalados…", "Reading installed programs…"),
     "modes.cfg.search": ("Buscar…", "Search…"),
     "modes.cfg.only_checked": ("Só os marcados", "Checked only"),
+    "modes.normal": ("Normal", "Normal"),
+    "modes.normal.desc": ("O Windows como ele é, sem nenhuma alteração do Performer. Desativar qualquer "
+                          "modo traz o sistema de volta para cá.",
+                          "Windows as it is, with no Performer changes. Turning off any mode brings the "
+                          "system back here."),
+    "modes.normal.inuse": ("Em uso", "In use"),
+    "modes.normal.active": ("Ativo", "Active"),
+    "modes.normal.other": ("Agora está ligado: <b>{mode}</b>", "Currently on: <b>{mode}</b>"),
     "modes.new": ("Novo modo", "New mode"),
     "modes.menu.edit": ("Editar nome e ícone", "Edit name and icon"),
     "modes.menu.delete": ("Excluir modo", "Delete mode"),

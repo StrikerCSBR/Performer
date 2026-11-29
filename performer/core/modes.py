@@ -106,16 +106,18 @@ def _parse_mode(mid: str, data: dict) -> ModeConfig:
 
 
 def load_configs() -> dict[str, ModeConfig]:
-    """Modos na ordem em que aparecem. Aceita o formato antigo (só os 3 modos originais)."""
-    raw = _read_json(CONFIG_FILE) or {}
+    """Modos criados pelo usuário, na ordem em que aparecem.
+
+    De fábrica não há nenhum: só o modo Normal (o Windows sem alterações), que não é
+    configurável e por isso não fica salvo aqui. Aceita o formato antigo (3 modos fixos)."""
+    raw = _read_json(CONFIG_FILE)
+    if not raw:
+        return {}
     if "modes" in raw:  # formato atual: {"order": [...], "modes": {...}}
         modes = raw.get("modes") or {}
         order = [m for m in raw.get("order", []) if m in modes] + [m for m in modes if m not in raw.get("order", [])]
         return {mid: _parse_mode(mid, modes[mid]) for mid in order}
-    configs = {}
-    for mid in MODE_IDS:  # formato antigo ou primeira execução
-        configs[mid] = _parse_mode(mid, raw.get(mid) or DEFAULTS[mid])
-    return configs
+    return {mid: _parse_mode(mid, raw[mid]) for mid in MODE_IDS if raw.get(mid)}  # formato antigo
 
 
 def save_configs(configs: dict[str, ModeConfig]):
