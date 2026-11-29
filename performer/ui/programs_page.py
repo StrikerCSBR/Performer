@@ -25,6 +25,13 @@ ADVICE_ORDER = {"safe": 0, "optional": 1, "keep": 2}
 ADVICE_COLOR = {"safe": "ok", "optional": "warn", "keep": "muted"}
 
 
+def fixed_rows(table: QTableView, height: int = 30):
+    """Altura de linha fixa: o Qt não precisa medir cada linha (bem mais rápido)."""
+    vh = table.verticalHeader()
+    vh.setSectionResizeMode(QHeaderView.Fixed)
+    vh.setDefaultSectionSize(height)
+
+
 def fold(text: str) -> str:
     """Chave de ordenação sem acentos e sem maiúsculas: 'Câmera' fica junto de 'Camera'."""
     decomposed = unicodedata.normalize("NFKD", text or "")
@@ -175,6 +182,8 @@ class ProgramsPage(BasePage):
         super().__init__("programs")
         self.loading = False
         self.size_worker = None
+        self.uninstalling = None  # programa cujo desinstalador está aberto
+        self._uninstall_token = 0
 
         bar = QHBoxLayout()
         self.search = QLineEdit(clearButtonEnabled=True)
@@ -214,22 +223,27 @@ class ProgramsPage(BasePage):
         self.table.verticalHeader().hide()
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.setWordWrap(False)
+        fixed_rows(self.table)
         header = self.table.horizontalHeader()
         header.setMinimumSectionSize(60)
-        # Nome ocupa o espaço livre; colunas de texto longo têm largura fixa ajustável
-        modes = {"name": QHeaderView.Stretch, "advice": QHeaderView.ResizeToContents,
-                 "publisher": QHeaderView.Interactive, "version": QHeaderView.Interactive}
+        # Nome ocupa o espaço livre. As demais têm largura fixa, ajustada uma vez após carregar
+        # (ajuste automático contínuo mede todas as linhas a cada mudança e trava a janela).
         for col, key in enumerate(COLUMNS):
-            header.setSectionResizeMode(col, modes.get(key, QHeaderView.ResizeToContents))
-        header.resizeSection(COLUMNS.index("publisher"), 170)
-        header.resizeSection(COLUMNS.index("version"), 110)
+            header.setSectionResizeMode(col, QHeaderView.Stretch if key == "name" else QHeaderView.Interactive)
+        for key, width in (("advice", 140), ("publisher", 170), ("version", 110), ("size", 90),
+                           ("installed", 105), ("source", 120)):
+            header.resizeSection(COLUMNS.index(key), width)
         self.body.addWidget(self.table, 1)
 
         foot = QHBoxLayout()
-        self.status = QLabel(objectName="muted")
+        self.status = QLabel(objectName="muted", wordWrap=True)
         self.open_btn = QPushButton()
         self.uninstall_btn = QPushButton(objectName="primary")
         foot.addWidget(self.status, 1)
+        self.stop_wait_btn = QPushButton()
+        self.stop_wait_btn.setVisible(False)
+        self.stop_wait_btn.clicked.connect(self._stop_waiting)
+        foot.addWidget(self.stop_wait_btn)
         foot.addWidget(self.open_btn)
         foot.addWidget(self.uninstall_btn)
         self.body.addSpacing(8)
@@ -269,11 +283,13 @@ class ProgramsPage(BasePage):
         self.loading = True
         self.refresh_btn.setEnabled(False)
         self.status.setText(tr("prog.loading"))
+        self.busy(True)
         run_async(prog.list_programs, on_done=self._loaded, on_error=self._load_failed)
 
     def _loaded(self, items):
         self.loading = False
-        self.refresh_btn.setEnabled(True)
+        self.busy(False)
+        self.refresh_btn.setEnabled(not self.uninstalling)
         self.model.set_items(items)
         self._update_status()
         self._update_buttons()
@@ -281,12 +297,15 @@ class ProgramsPage(BasePage):
         # Ignora resultados de um cálculo antigo, caso a lista tenha sido recarregada
         worker.sized.connect(lambda row, size: worker is self.size_worker and self.model.set_size(row, size))
         worker.finished.connect(self._update_status)
+        worker.finished.connect(lambda: self.busy(False))
         self.size_worker = worker
+        self.busy(True)
         worker.start()
         self._update_status()
 
     def _load_failed(self, exc):
         self.loading = False
+        self.busy(False)
         self.refresh_btn.setEnabled(True)
         self.status.setText(tr("prog.load_error", e=exc))
 
@@ -296,6 +315,8 @@ class ProgramsPage(BasePage):
         self.search.setPlaceholderText(tr("prog.search"))
         self.refresh_btn.setText(tr("prog.refresh"))
         self.open_btn.setText(tr("prog.open"))
+        self.stop_wait_btn.setText(tr("prog.stop_wait"))
+        self.stop_wait_btn.setToolTip(tr("prog.stop_wait.tip"))
         self.uninstall_btn.setText(tr("prog.uninstall"))
         self.banner_btn.setText(tr("prog.banner.show"))
         current = self.kind.currentData() or "all"
@@ -320,6 +341,8 @@ class ProgramsPage(BasePage):
         text = tr("prog.count", n=shown, size=human_size(total))
         if self.size_worker and self.size_worker.isRunning():
             text += "  ·  " + tr("prog.sizing")
+        if self.uninstalling:
+            text = tr("prog.waiting", name=self.uninstalling.name) + "  " + tr("prog.waiting.hint")
         self.status.setText(text)
         counts = {level: 0 for level in ADVICE_ORDER}
         for p in self.model.items:
@@ -336,7 +359,7 @@ class ProgramsPage(BasePage):
 
     def _update_buttons(self):
         p = self.selected()
-        self.uninstall_btn.setEnabled(bool(p and p.can_uninstall))
+        self.uninstall_btn.setEnabled(bool(p and p.can_uninstall) and not self.uninstalling)
         self.open_btn.setEnabled(bool(p and p.location and os.path.isdir(p.location)))
 
     def _context_menu(self, pos):
@@ -345,7 +368,7 @@ class ProgramsPage(BasePage):
             return
         menu = QMenu(self)
         act_un = menu.addAction(tr("prog.uninstall"))
-        act_un.setEnabled(p.can_uninstall)
+        act_un.setEnabled(p.can_uninstall and not self.uninstalling)
         act_open = menu.addAction(tr("prog.open"))
         act_open.setEnabled(bool(p.location and os.path.isdir(p.location)))
         act_copy = menu.addAction(tr("prog.copy"))
@@ -366,7 +389,7 @@ class ProgramsPage(BasePage):
 
     def _uninstall_selected(self):
         p = self.selected()
-        if not p or not p.can_uninstall:
+        if not p or not p.can_uninstall or self.uninstalling:
             return
         box = QMessageBox(self)
         box.setWindowTitle(APP_NAME)
@@ -392,18 +415,21 @@ class ProgramsPage(BasePage):
         box.exec()
         if box.clickedButton() is not yes:
             return
-        self._set_busy(True, tr("prog.waiting", name=p.name))
+        self._uninstall_token += 1
+        token = self._uninstall_token
+        self._set_uninstalling(p)
         run_async(prog.uninstall, p,
-                  on_done=lambda _code: self._check_removed(p),
-                  on_error=lambda exc: self._uninstall_failed(p, exc))
+                  on_done=lambda _code: token == self._uninstall_token and self._check_removed(p, token),
+                  on_error=lambda exc: token == self._uninstall_token and self._uninstall_failed(p, exc))
 
-    def _check_removed(self, p):
+    def _check_removed(self, p, token):
         self.status.setText(tr("prog.checking"))
-        run_async(prog.still_installed, p, on_done=lambda still: self._finish(p, still),
-                  on_error=lambda exc: self._finish(p, None))
+        run_async(prog.still_installed, p,
+                  on_done=lambda still: token == self._uninstall_token and self._finish(p, still),
+                  on_error=lambda exc: token == self._uninstall_token and self._finish(p, None))
 
     def _finish(self, p, still):
-        self._set_busy(False)
+        self._set_uninstalling(None)
         if still is False:
             QMessageBox.information(self, APP_NAME, tr("prog.removed", name=p.name))
         elif still is True:
@@ -411,17 +437,27 @@ class ProgramsPage(BasePage):
         self.reload()
 
     def _uninstall_failed(self, p, exc):
-        self._set_busy(False)
-        self._update_status()
+        self._set_uninstalling(None)
         if isinstance(exc, Cancelled):
             QMessageBox.information(self, APP_NAME, tr("prog.uac_denied"))
         else:
             QMessageBox.warning(self, APP_NAME, tr("prog.failed", name=p.name, e=exc))
 
-    def _set_busy(self, busy, message=""):
-        for w in (self.uninstall_btn, self.refresh_btn, self.table, self.search, self.kind):
-            w.setEnabled(not busy)
-        if busy:
-            self.status.setText(message)
-        else:
-            self._update_buttons()
+    def _stop_waiting(self):
+        """O desinstalador continua por conta própria; o Performer só para de esperar por ele."""
+        self._uninstall_token += 1
+        self._set_uninstalling(None)
+        self.reload()
+
+    def _set_uninstalling(self, p):
+        """Durante a desinstalação a lista continua usável; só as ações ficam bloqueadas."""
+        was = self.uninstalling
+        self.uninstalling = p
+        if p and not was:
+            self.busy(True)
+        elif was and not p:
+            self.busy(False)
+        self.stop_wait_btn.setVisible(bool(p))
+        self.refresh_btn.setEnabled(not p and not self.loading)
+        self._update_buttons()
+        self._update_status()

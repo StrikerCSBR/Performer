@@ -126,7 +126,7 @@ class ModesPage(BasePage):
         self.configs = md.load_configs()
         self.start_apps = None
         self.programs = None
-        self.busy = False
+        self.working = False
         self.booster = md.ForegroundBooster()
         self.boost_timer = QTimer(self, interval=2000)
         self.boost_timer.timeout.connect(self.booster.tick)
@@ -184,16 +184,22 @@ class ModesPage(BasePage):
         if self.start_apps is not None and self.programs is not None:
             return then()
         self.status.setText(tr("modes.loading"))
+        self.busy(True)
 
         def load():
             return md.start_apps(), prog.list_programs()
 
         def done(result):
+            self.busy(False)
             self.start_apps, self.programs = result
             self.status.setText("")
             then()
 
-        run_async(load, on_done=done, on_error=lambda e: self.status.setText(tr("hw.error", e=e)))
+        def failed(e):
+            self.busy(False)
+            self.status.setText(tr("hw.error", e=e))
+
+        run_async(load, on_done=done, on_error=failed)
 
     # ------------------------------------------------------------ textos
 
@@ -235,7 +241,7 @@ class ModesPage(BasePage):
             self.boost_timer.stop()
             self.booster.stop()
             for w in self.cards.values():
-                w["act"].setEnabled(not self.busy)
+                w["act"].setEnabled(not self.working)
             return
         mode = state.get("mode", "")
         since = state.get("since", "")
@@ -249,7 +255,7 @@ class ModesPage(BasePage):
         self.active_text.setText(text)
         self.active_card.show()
         for m, w in self.cards.items():
-            w["act"].setEnabled(not self.busy and m != mode)
+            w["act"].setEnabled(not self.working and m != mode)
         if state.get("boost"):
             self.boost_timer.start()
         else:
@@ -277,14 +283,20 @@ class ModesPage(BasePage):
         return text + (" " + tr("modes.needs_admin") if step.needs_admin else "")
 
     def _activate(self, mode):
-        if self.busy:
+        if self.working:
             return
         cfg = self.configs[mode]
         self.status.setText(tr("modes.preparing"))
-        run_async(md.preview, mode, cfg, on_done=lambda steps: self._confirm(mode, cfg, steps),
-                  on_error=lambda e: self.status.setText(tr("hw.error", e=e)))
+        self.busy(True)
+
+        def failed(e):
+            self.busy(False)
+            self.status.setText(tr("hw.error", e=e))
+
+        run_async(md.preview, mode, cfg, on_done=lambda steps: self._confirm(mode, cfg, steps), on_error=failed)
 
     def _confirm(self, mode, cfg, steps):
+        self.busy(False)
         self.status.setText("")
         if not steps:
             QMessageBox.information(self, APP_NAME, tr("modes.nothing"))
@@ -360,7 +372,9 @@ class ModesPage(BasePage):
         QMessageBox.warning(self, APP_NAME, tr("modes.partial", e=exc))
 
     def _set_busy(self, busy, message=""):
-        self.busy = busy
+        if busy != self.working:
+            self.busy(busy)
+        self.working = busy
         self.restore_btn.setEnabled(not busy)
         for w in self.cards.values():
             w["act"].setEnabled(not busy)

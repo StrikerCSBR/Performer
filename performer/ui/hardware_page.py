@@ -14,7 +14,7 @@ from performer.core.i18n import i18n, tr
 from performer.core.tasks import run_async
 from performer.ui import theme
 from performer.ui.pages import BasePage
-from performer.ui.programs_page import fold, human_size
+from performer.ui.programs_page import fixed_rows, fold, human_size
 
 MONITOR_MAKERS = {"AUS": "ASUS", "SAM": "Samsung", "LGD": "LG", "GSM": "LG", "DEL": "Dell", "ACR": "Acer",
                   "AOC": "AOC", "BNQ": "BenQ", "HWP": "HP", "PHL": "Philips", "MSI": "MSI", "LEN": "Lenovo",
@@ -208,10 +208,13 @@ class HardwarePage(BasePage):
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        fixed_rows(self.table)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         for col in range(1, len(DRIVER_COLUMNS)):
-            header.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(col, QHeaderView.Interactive)
+        for key, width in (("class", 130), ("provider", 190), ("version", 120), ("date", 100), ("status", 190)):
+            header.resizeSection(DRIVER_COLUMNS.index(key), width)
         dlay.addWidget(self.table, 1)
         self.count = QLabel(objectName="muted")
         dlay.addWidget(self.count)
@@ -234,6 +237,8 @@ class HardwarePage(BasePage):
         if not self.loaded:
             self.loaded = True
             self._set_loading()
+            self.busy(True)
+            self.busy(True)
             run_async(hw.inventory, on_done=self._inventory_loaded, on_error=self._inventory_failed)
             run_async(hw.drivers, on_done=self._drivers_loaded, on_error=self._drivers_failed)
 
@@ -243,25 +248,30 @@ class HardwarePage(BasePage):
         self.count.setText(tr("hw.loading"))
 
     def _inventory_loaded(self, inv):
+        self.busy(False)
         self.inv = inv
         self._build_summary()
         for gpu in inv.get("Gpus") or []:
             if "VEN_10DE" in (gpu.get("PnpId") or "").upper():
                 pnp = gpu["PnpId"]
+                self.busy(True)
                 run_async(hw.nvidia_latest, pnp, i18n.lang,
                           on_done=lambda res, p=pnp: self._nvidia_done(p, res),
                           on_error=lambda exc, p=pnp: self._nvidia_done(p, exc))
 
     def _inventory_failed(self, exc):
+        self.busy(False)
         self._clear_summary()
         self.summary_grid.addWidget(QLabel(tr("hw.error", e=exc), wordWrap=True), 0, 0)
 
     def _nvidia_done(self, pnp, result):
+        self.busy(False)
         self.nvidia[pnp] = result
         self._build_summary()
         self._update_check_summary()
 
     def _drivers_loaded(self, items):
+        self.busy(False)
         if self.wu_result and not isinstance(self.wu_result, Exception):
             hw.attach_updates(items, self.wu_result)
         self.model.set_items(items)
@@ -269,6 +279,7 @@ class HardwarePage(BasePage):
         self._update_check_summary()
 
     def _drivers_failed(self, exc):
+        self.busy(False)
         self.count.setText(tr("hw.error", e=exc))
 
     # ------------------------------------------------------------ resumo
@@ -407,12 +418,14 @@ class HardwarePage(BasePage):
         if self.wu_running:
             return
         self.wu_running = True
+        self.busy(True)
         self.wu_btn.setEnabled(False)
         self._update_wu_label()
         run_async(hw.windows_update_drivers, on_done=self._wu_done, on_error=self._wu_done)
 
     def _wu_done(self, result):
         self.wu_running = False
+        self.busy(False)
         self.wu_btn.setEnabled(True)
         self.wu_result = result
         if not isinstance(result, Exception):

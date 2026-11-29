@@ -115,6 +115,13 @@ STRINGS = {
     ),
     "prog.confirm.cmd": ("Comando que será executado:", "Command that will run:"),
     "prog.waiting": ("Aguardando o desinstalador de {name}…", "Waiting for {name}'s uninstaller…"),
+    "prog.waiting.hint": ("A janela do desinstalador pode estar atrás do Performer — você pode continuar usando a lista.",
+                          "The uninstaller window may be behind Performer — you can keep using the list."),
+    "prog.stop_wait": ("Parar de esperar", "Stop waiting"),
+    "prog.stop_wait.tip": ("Use se o desinstalador já fechou e o Performer continua esperando. "
+                           "O desinstalador não é interrompido.",
+                           "Use if the uninstaller already closed and Performer is still waiting. "
+                           "The uninstaller is not interrupted."),
     "prog.checking": ("Conferindo se foi removido…", "Checking whether it was removed…"),
     "prog.removed": ("“{name}” foi desinstalado.", "“{name}” was uninstalled."),
     "prog.not_removed": (

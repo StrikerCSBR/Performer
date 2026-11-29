@@ -106,6 +106,8 @@ def stylesheet(c: dict) -> str:
                                                     border: 1px solid {c['muted']}; background: {c['bg']}; }}
     QCheckBox::indicator:checked, QListWidget::indicator:checked {{ background: {c['accent']};
                                                                     border-color: {c['accent']}; }}
+    QProgressBar#busyBar {{ background: {c['surface']}; border: none; border-radius: 2px; }}
+    QProgressBar#busyBar::chunk {{ background: {c['accent']}; border-radius: 2px; }}
     QTabWidget::pane {{ border: none; }}
     QTabBar::tab {{ background: transparent; color: {c['muted']}; padding: 8px 16px; margin-right: 4px;
                     border-bottom: 2px solid transparent; font-weight: 600; }}

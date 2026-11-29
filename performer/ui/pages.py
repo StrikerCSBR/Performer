@@ -1,7 +1,7 @@
 """Páginas do programa. Cada aba real substitui seu PlaceholderPage na etapa correspondente."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QFrame, QLabel, QVBoxLayout, QWidget,
+    QComboBox, QFormLayout, QFrame, QLabel, QProgressBar, QVBoxLayout, QWidget,
 )
 
 from performer import APP_NAME, __version__
@@ -22,8 +22,21 @@ class BasePage(QWidget):
         self.desc = QLabel(objectName="muted", wordWrap=True)
         self.body.addWidget(self.title)
         self.body.addWidget(self.desc)
-        self.body.addSpacing(18)
+        self.body.addSpacing(8)
+        # Barra fina animada: aparece sempre que algo está em andamento nesta aba
+        self.busy_bar = QProgressBar(objectName="busyBar", textVisible=False)
+        self.busy_bar.setRange(0, 0)
+        self.busy_bar.setFixedHeight(4)
+        self.busy_bar.setVisible(False)
+        self._busy_count = 0
+        self.body.addWidget(self.busy_bar)
+        self.body.addSpacing(10)
         i18n.changed.connect(self._retranslate)
+
+    def busy(self, on: bool):
+        """Liga/desliga o indicador. Aceita várias tarefas ao mesmo tempo (contador)."""
+        self._busy_count = max(0, self._busy_count + (1 if on else -1))
+        self.busy_bar.setVisible(self._busy_count > 0)
 
     def _retranslate(self):
         self.title.setText(tr(f"nav.{self.key}"))
