@@ -92,8 +92,10 @@ STRINGS = {
     "prog.sizing": ("calculando tamanhos…", "calculating sizes…"),
     "prog.confirm.title": ("Desinstalar “{name}”?", "Uninstall “{name}”?"),
     "prog.confirm.desktop": (
-        "O desinstalador oficial do programa será aberto. Siga as instruções dele.",
-        "The program's official uninstaller will open. Follow its instructions.",
+        "O desinstalador oficial do programa será aberto. Siga as instruções dele.\n\n"
+        "⚠ Salve seus trabalhos abertos: alguns desinstaladores reiniciam o computador ao terminar.",
+        "The program's official uninstaller will open. Follow its instructions.\n\n"
+        "⚠ Save your open work: some uninstallers restart the computer when they finish.",
     ),
     "prog.confirm.store": (
         "O app será removido pelo Windows para a sua conta de usuário.",
@@ -104,6 +106,12 @@ STRINGS = {
         "um dispositivo ou outros programas pararem de funcionar. Continue apenas se tiver certeza.",
         "WARNING: Performer recommends KEEPING this item. Removing it may break Windows, a "
         "device or other programs. Continue only if you are sure.",
+    ),
+    "prog.confirm.restarts": (
+        "ESTE DESINSTALADOR COSTUMA REINICIAR O COMPUTADOR SOZINHO ao terminar, sem perguntar. "
+        "Salve e feche tudo antes de continuar.",
+        "THIS UNINSTALLER USUALLY RESTARTS THE COMPUTER BY ITSELF when it finishes, without asking. "
+        "Save and close everything before continuing.",
     ),
     "prog.confirm.cmd": ("Comando que será executado:", "Command that will run:"),
     "prog.waiting": ("Aguardando o desinstalador de {name}…", "Waiting for {name}'s uninstaller…"),

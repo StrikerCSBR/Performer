@@ -380,6 +380,8 @@ class ProgramsPage(BasePage):
         ]
         details[2:2] = [f"{tr('prog.col.advice')}: {tr(f'prog.advice.{p.advice.level}')} — "
                         f"{p.advice.reason(i18n.lang)}", ""]
+        if p.restarts_pc:
+            details += ["", "⟳ " + tr("prog.confirm.restarts")]
         if p.sensitive:
             details += ["", "⚠ " + tr("prog.confirm.sensitive")]
         box.setInformativeText("\n".join(details))

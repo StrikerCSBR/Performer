@@ -17,6 +17,14 @@ SOURCES = (
 )
 SKIP_RELEASE_TYPES = {"update", "hotfix", "security update", "service pack"}
 
+# Desinstaladores conhecidos por reiniciar o computador sozinhos ao terminar
+RESTARTS_PC = re.compile(
+    r"armoury crate|\baura\b|rog live|asus framework|gamesdk|ambient ?hal|"
+    r"nvidia .*driver|amd software|amd chipset|realtek .*(audio|ethernet|lan)|intel\(r\) .*driver|"
+    r"virtualbox|vmware|hyper-v",
+    re.IGNORECASE,
+)
+
 
 @dataclass
 class Program:
@@ -41,6 +49,10 @@ class Program:
     @property
     def can_uninstall(self) -> bool:
         return bool(self.uninstall_cmd or self.package)
+
+    @property
+    def restarts_pc(self) -> bool:
+        return bool(RESTARTS_PC.search(f"{self.name} {self.ident}"))
 
     @property
     def sensitive(self) -> bool:
