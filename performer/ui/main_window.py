@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 from performer import APP_NAME
 from performer.core import admin
 from performer.core.i18n import i18n, tr
+from performer.ui.hardware_page import HardwarePage
 from performer.ui.pages import PlaceholderPage, SettingsPage
 from performer.ui.programs_page import ProgramsPage
 
@@ -51,7 +52,12 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.page_keys = []
         for key, stage in PAGES:
-            page = ProgramsPage() if key == "programs" else PlaceholderPage(key, stage)
+            if key == "programs":
+                page = ProgramsPage()
+            elif key == "hardware":
+                page = HardwarePage()
+            else:
+                page = PlaceholderPage(key, stage)
             self._add_page(key, page)
         self.settings_page = SettingsPage(settings)
         self.settings_page.theme_changed.connect(on_theme_change)

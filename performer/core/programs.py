@@ -184,7 +184,7 @@ def list_programs(include_store: bool = True) -> list[Program]:
     unique = {}
     for p in programs:  # o mesmo programa pode aparecer em 32 e 64 bits
         unique.setdefault((p.name.lower(), p.version, p.kind), p)
-    return sorted(unique.values(), key=lambda p: p.name.lower())
+    return sorted(unique.values(), key=lambda p: p.name.casefold())
 
 
 def _too_broad(path: str) -> bool:

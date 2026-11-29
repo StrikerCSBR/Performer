@@ -67,7 +67,7 @@ def stylesheet(c: dict) -> str:
     #badgeUser {{ color: {c['warn']}; font-weight: 600; }}
 
     #card {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 10px; }}
-    #card QLabel {{ background: transparent; }}
+    #card QLabel, #cardRow {{ background: transparent; }}
     #banner {{ background: {c['surface']}; border: 1px solid {c['ok']}; border-radius: 8px; }}
     #banner QLabel {{ background: transparent; }}
     #cardTitle {{ font-size: 11pt; font-weight: 600; }}
@@ -97,6 +97,14 @@ def stylesheet(c: dict) -> str:
                             border-bottom: 1px solid {c['border']}; padding: 8px; font-weight: 600; }}
     QHeaderView::section:hover {{ color: {c['text']}; }}
     QTableCornerButton::section {{ background: {c['surface']}; border: none; }}
+
+    QTabWidget::pane {{ border: none; }}
+    QTabBar::tab {{ background: transparent; color: {c['muted']}; padding: 8px 16px; margin-right: 4px;
+                    border-bottom: 2px solid transparent; font-weight: 600; }}
+    QTabBar::tab:hover {{ color: {c['text']}; }}
+    QTabBar::tab:selected {{ color: {c['text']}; border-bottom: 2px solid {c['accent']}; }}
+    QScrollArea {{ background: transparent; }}
+    QScrollArea > QWidget > QWidget {{ background: transparent; }}
 
     QMenu {{ background: {c['surface']}; border: 1px solid {c['border']}; padding: 4px; }}
     QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}

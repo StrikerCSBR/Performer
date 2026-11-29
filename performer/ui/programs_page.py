@@ -1,5 +1,6 @@
 """Aba Programas: lista, busca, tamanhos e desinstalação com confirmação."""
 import os
+import unicodedata
 
 from PySide6.QtCore import (
     QAbstractTableModel, QFileInfo, QModelIndex, QSortFilterProxyModel, Qt, QThread, QUrl, Signal,
@@ -22,6 +23,12 @@ COLUMNS = ("name", "advice", "publisher", "version", "size", "installed", "sourc
 FILTERS = ("all", "safe", "optional", "keep", "desktop", "store")
 ADVICE_ORDER = {"safe": 0, "optional": 1, "keep": 2}
 ADVICE_COLOR = {"safe": "ok", "optional": "warn", "keep": "muted"}
+
+
+def fold(text: str) -> str:
+    """Chave de ordenação sem acentos e sem maiúsculas: 'Câmera' fica junto de 'Camera'."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
 def human_size(n: int) -> str:
@@ -106,7 +113,7 @@ class ProgramsModel(QAbstractTableModel):
             }[col]
         if role == Qt.UserRole:  # chave de ordenação
             return {
-                "name": p.name.lower(), "publisher": p.publisher.lower(), "version": p.version,
+                "name": fold(p.name), "publisher": fold(p.publisher), "version": p.version,
                 "size": p.size, "installed": p.installed.toordinal() if p.installed else 0,
                 "source": p.kind,
             }[col]
@@ -139,7 +146,7 @@ class ProgramsProxy(QSortFilterProxyModel):
                 return False
         elif self.kind != "all" and p.kind != self.kind:
             return False
-        return not self.text or self.text in f"{p.name} {p.publisher}".lower()
+        return not self.text or fold(self.text) in fold(f"{p.name} {p.publisher}")
 
 
 class SizeWorker(QThread):
