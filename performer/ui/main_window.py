@@ -8,6 +8,7 @@ from performer import APP_NAME
 from performer.core import admin
 from performer.core.i18n import i18n, tr
 from performer.ui.hardware_page import HardwarePage
+from performer.ui.modes_page import ModesPage
 from performer.ui.pages import PlaceholderPage, SettingsPage
 from performer.ui.programs_page import ProgramsPage
 
@@ -56,6 +57,8 @@ class MainWindow(QMainWindow):
                 page = ProgramsPage()
             elif key == "hardware":
                 page = HardwarePage()
+            elif key == "modes":
+                page = ModesPage()
             else:
                 page = PlaceholderPage(key, stage)
             self._add_page(key, page)

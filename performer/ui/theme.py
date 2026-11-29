@@ -98,6 +98,14 @@ def stylesheet(c: dict) -> str:
     QHeaderView::section:hover {{ color: {c['text']}; }}
     QTableCornerButton::section {{ background: {c['surface']}; border: none; }}
 
+    QListWidget {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 4px; }}
+    QListWidget::item {{ padding: 5px 6px; border-radius: 4px; }}
+    QListWidget::item:hover {{ background: {c['surface_hover']}; }}
+    QCheckBox {{ spacing: 8px; background: transparent; }}
+    QCheckBox::indicator, QListWidget::indicator {{ width: 16px; height: 16px; border-radius: 4px;
+                                                    border: 1px solid {c['muted']}; background: {c['bg']}; }}
+    QCheckBox::indicator:checked, QListWidget::indicator:checked {{ background: {c['accent']};
+                                                                    border-color: {c['accent']}; }}
     QTabWidget::pane {{ border: none; }}
     QTabBar::tab {{ background: transparent; color: {c['muted']}; padding: 8px 16px; margin-right: 4px;
                     border-bottom: 2px solid transparent; font-weight: 600; }}
