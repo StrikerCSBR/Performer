@@ -8,6 +8,7 @@ from performer import APP_NAME
 from performer.core import admin
 from performer.core.i18n import i18n, tr
 from performer.ui.hardware_page import HardwarePage
+from performer.ui.health_page import HealthPage
 from performer.ui.modes_page import ModesPage
 from performer.ui.pages import PlaceholderPage, SettingsPage
 from performer.ui.programs_page import ProgramsPage
@@ -59,6 +60,8 @@ class MainWindow(QMainWindow):
                 page = HardwarePage()
             elif key == "modes":
                 page = ModesPage()
+            elif key == "health":
+                page = HealthPage(on_elevate=self._elevate)
             else:
                 page = PlaceholderPage(key, stage)
             self._add_page(key, page)
@@ -111,6 +114,11 @@ class MainWindow(QMainWindow):
         self.elevate_btn.setText(tr("btn.elevate"))
 
     def closeEvent(self, event):
+        working = [self.stack.widget(i) for i in range(self.stack.count())
+                   if getattr(self.stack.widget(i), "is_working", lambda: False)()]
+        if working and QMessageBox.question(self, APP_NAME, tr("app.close.working")) != QMessageBox.Yes:
+            event.ignore()
+            return
         for i in range(self.stack.count()):
             page = self.stack.widget(i)
             if hasattr(page, "shutdown"):
