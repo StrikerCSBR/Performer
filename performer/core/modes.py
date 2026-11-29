@@ -8,7 +8,6 @@ import json
 import os
 import re
 import subprocess
-import time
 import winreg
 from ctypes import wintypes
 from dataclasses import asdict, dataclass, field
@@ -37,27 +36,38 @@ PROTECTED_NAMES = {"explorer.exe", "python.exe", "pythonw.exe", "performer.exe",
 
 @dataclass
 class AppRef:
-    """Um programa escolhido pelo usuário."""
+    """Um programa escolhido pelo usuário, reconhecido pela pasta de onde roda."""
     name: str
-    appid: str = ""   # para abrir (atalho do menu Iniciar)
-    folder: str = ""  # para fechar (pasta de instalação)
+    folder: str = ""
 
 
 @dataclass
 class ModeConfig:
-    open: list[AppRef] = field(default_factory=list)
-    close: list[AppRef] = field(default_factory=list)
+    apps: list[AppRef] = field(default_factory=list)   # programas do modo (priorizados quando abertos)
+    close: list[AppRef] = field(default_factory=list)  # fechados ao ativar
     plan: str = "keep"
     mute_notifications: bool = True
-    boost_foreground: bool = False
+    boost_apps: bool = True
     pause_indexing: bool = False
+    # Aparência. Vazio nos modos originais = texto traduzido automaticamente (pt/en)
+    name: str = ""
+    icon: str = ""
+    desc: str = ""
 
 
 DEFAULTS = {
-    "gamer": ModeConfig(plan="ultimate", mute_notifications=True, boost_foreground=True),
-    "dev": ModeConfig(plan="keep", mute_notifications=True, boost_foreground=False),
-    "video": ModeConfig(plan="high", mute_notifications=True, boost_foreground=True),
+    "gamer": dict(plan="ultimate", mute_notifications=True, boost_apps=True, icon="🎮"),
+    "dev": dict(plan="keep", mute_notifications=True, boost_apps=True, icon="💻"),
+    "video": dict(plan="high", mute_notifications=True, boost_apps=True, icon="🎬"),
 }
+ICON_CHOICES = ("🎮", "💻", "🎬", "🎨", "🎵", "📚", "🖥️", "🚀", "🧠", "📷", "🛠️", "⭐")
+
+
+def new_mode_id(existing) -> str:
+    n = 1
+    while f"custom{n}" in existing:
+        n += 1
+    return f"custom{n}"
 
 
 # ------------------------------------------------------------------ arquivos
@@ -76,29 +86,40 @@ def _write_json(path: Path, data):
     os.replace(tmp, path)
 
 
+def _parse_mode(mid: str, data: dict) -> ModeConfig:
+    def refs(items):
+        # Versões antigas guardavam atalhos sem pasta; esses são descartados
+        return [AppRef(name=a.get("name", ""), folder=a.get("folder", "")) for a in items if a.get("folder")]
+
+    default_icon = DEFAULTS.get(mid, {}).get("icon", "⭐")
+    return ModeConfig(
+        apps=refs(data.get("apps", [])),
+        close=refs(data.get("close", [])),
+        plan=data.get("plan", "keep") if data.get("plan") in PLAN_CHOICES else "keep",
+        mute_notifications=bool(data.get("mute_notifications", True)),
+        boost_apps=bool(data.get("boost_apps", data.get("boost_foreground", True))),
+        pause_indexing=bool(data.get("pause_indexing", False)),
+        name=str(data.get("name") or ""),
+        icon=str(data.get("icon") or default_icon),
+        desc=str(data.get("desc") or ""),
+    )
+
+
 def load_configs() -> dict[str, ModeConfig]:
+    """Modos na ordem em que aparecem. Aceita o formato antigo (só os 3 modos originais)."""
     raw = _read_json(CONFIG_FILE) or {}
+    if "modes" in raw:  # formato atual: {"order": [...], "modes": {...}}
+        modes = raw.get("modes") or {}
+        order = [m for m in raw.get("order", []) if m in modes] + [m for m in modes if m not in raw.get("order", [])]
+        return {mid: _parse_mode(mid, modes[mid]) for mid in order}
     configs = {}
-    for mid in MODE_IDS:
-        data = raw.get(mid)
-        if not data:
-            d = DEFAULTS[mid]
-            configs[mid] = ModeConfig(plan=d.plan, mute_notifications=d.mute_notifications,
-                                      boost_foreground=d.boost_foreground, pause_indexing=d.pause_indexing)
-            continue
-        configs[mid] = ModeConfig(
-            open=[AppRef(**a) for a in data.get("open", [])],
-            close=[AppRef(**a) for a in data.get("close", [])],
-            plan=data.get("plan", "keep") if data.get("plan") in PLAN_CHOICES else "keep",
-            mute_notifications=bool(data.get("mute_notifications", True)),
-            boost_foreground=bool(data.get("boost_foreground", False)),
-            pause_indexing=bool(data.get("pause_indexing", False)),
-        )
+    for mid in MODE_IDS:  # formato antigo ou primeira execução
+        configs[mid] = _parse_mode(mid, raw.get(mid) or DEFAULTS[mid])
     return configs
 
 
 def save_configs(configs: dict[str, ModeConfig]):
-    _write_json(CONFIG_FILE, {mid: asdict(cfg) for mid, cfg in configs.items()})
+    _write_json(CONFIG_FILE, {"order": list(configs), "modes": {mid: asdict(cfg) for mid, cfg in configs.items()}})
 
 
 def active_state() -> dict | None:
@@ -107,25 +128,19 @@ def active_state() -> dict | None:
 
 # ------------------------------------------------------------------ catálogo de programas
 
-def start_apps() -> list[AppRef]:
-    """Tudo o que aparece no menu Iniciar (programas, apps da Store, jogos da Steam)."""
-    result = winapi.powershell("@(Get-StartApps | Select-Object Name, AppID) | ConvertTo-Json -Compress")
-    text = result.stdout.strip()
-    if not text:
-        return []
-    data = json.loads(text)
-    data = data if isinstance(data, list) else [data]
+def catalog(programs) -> list[AppRef]:
+    """Programas instalados que podem fazer parte de um modo: com pasta conhecida e que não são
+    componentes do Windows, drivers ou bibliotecas (esses ficam como 'Manter')."""
     seen, apps = set(), []
-    for item in data:
-        name, appid = (item.get("Name") or "").strip(), item.get("AppID") or ""
-        if not name or not appid or appid.lower().startswith(("http://", "https://")):
+    for p in programs:
+        if p.advice.level == "keep":
             continue
-        if re.search(r"uninstall|desinstal|readme|leia-me|help|ajuda|website|manual", name, re.I):
+        folder = program_folder(p)
+        key = os.path.normcase(folder)
+        if not folder or key in seen:
             continue
-        if (name.lower(), appid) in seen:
-            continue
-        seen.add((name.lower(), appid))
-        apps.append(AppRef(name=name, appid=appid))
+        seen.add(key)
+        apps.append(AppRef(name=p.name, folder=folder))
     return sorted(apps, key=lambda a: a.name.casefold())
 
 
@@ -234,10 +249,6 @@ def close_programs(folders: list[str], wait: float = 8.0) -> tuple[list[str], li
     return reopen, sorted(set(not_closed))
 
 
-def open_app(appid: str):
-    subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{appid}"], creationflags=winapi.CREATE_NO_WINDOW)
-
-
 # ------------------------------------------------------------------ plano de energia
 
 def power_plans() -> dict[str, str]:
@@ -336,12 +347,10 @@ def preview(mode: str, cfg: ModeConfig) -> list[Step]:
     open_now = [n for n, c in running if c]
     if open_now:
         steps.append(Step("close", {"names": open_now}))
-    if cfg.open:
-        steps.append(Step("open", {"names": [a.name for a in cfg.open]}))
     if cfg.mute_notifications and notifications_enabled():
         steps.append(Step("mute"))
-    if cfg.boost_foreground:
-        steps.append(Step("boost"))
+    if cfg.boost_apps and cfg.apps:
+        steps.append(Step("boost", {"names": [a.name for a in cfg.apps]}))
     if cfg.pause_indexing and indexing_running():
         steps.append(Step("index", needs_admin=not admin.is_admin()))
     return steps
@@ -358,7 +367,7 @@ def activate(mode: str, cfg: ModeConfig) -> dict:
         "notifications_before": previous.get("notifications_before") if previous else None,
         "indexing_stopped": previous.get("indexing_stopped", False) if previous else False,
         "closed": previous.get("closed", []) if previous else [],
-        "boost": cfg.boost_foreground,
+        "boost": bool(cfg.boost_apps and cfg.apps),
         "problems": [],
         "not_closed": [],
     }
@@ -397,14 +406,6 @@ def activate(mode: str, cfg: ModeConfig) -> dict:
         except Exception as exc:  # noqa: BLE001
             state["problems"].append(f"index: {exc}")
         _write_json(ACTIVE_FILE, state)
-
-    for app in cfg.open:
-        try:
-            open_app(app.appid)
-            time.sleep(0.3)
-        except Exception as exc:  # noqa: BLE001
-            state["problems"].append(f"open {app.name}: {exc}")
-    _write_json(ACTIVE_FILE, state)
     return state
 
 
@@ -443,43 +444,78 @@ def restore(reopen_closed: bool = True) -> list[str]:
     return problems
 
 
-# ------------------------------------------------------------------ prioridade do programa em primeiro plano
+# ------------------------------------------------------------------ prioridade dos programas do modo
 
-class ForegroundBooster:
-    """Enquanto um modo está ativo (e o Performer aberto), dá prioridade alta ao programa em foco."""
+class AppBooster:
+    """Enquanto um modo está ativo (e o Performer aberto), prioriza só os programas do modo:
+    - aberto (rodando)            -> prioridade "acima do normal"
+    - em uso (janela em primeiro plano) -> prioridade "alta"
+    Programas fora da lista não são tocados. Ao parar, tudo volta à prioridade original."""
+
+    ABOVE = psutil.ABOVE_NORMAL_PRIORITY_CLASS
+    HIGH = psutil.HIGH_PRIORITY_CLASS
 
     def __init__(self):
-        self.boosted: dict[int, int] = {}  # pid -> prioridade original
+        self.folders: list[str] = []
+        self.known: dict[int, bool] = {}       # pid -> pertence ao modo?
+        self.original: dict[int, int] = {}     # pid -> prioridade antes de mexermos
+        self.focused: int | None = None
+
+    def set_apps(self, folders: list[str]):
+        self.stop()
+        self.folders = [os.path.normcase(os.path.normpath(f)) + os.sep for f in folders if f]
+        self.folders = [f for f in self.folders if not any(f.startswith(d + os.sep) for d in PROTECTED_DIRS)]
+
+    def _belongs(self, pid: int) -> bool:
+        if pid not in self.known:
+            try:
+                exe = os.path.normcase(psutil.Process(pid).exe() or "")
+                self.known[pid] = bool(exe) and any(exe.startswith(f) for f in self.folders)
+            except psutil.Error:
+                self.known[pid] = False  # processos protegidos/de outro usuário: ignorados
+        return self.known[pid]
+
+    def _set(self, pid: int, level: int):
+        try:
+            proc = psutil.Process(pid)
+            if pid not in self.original:
+                current = proc.nice()
+                if current not in (psutil.NORMAL_PRIORITY_CLASS, self.ABOVE, self.HIGH):
+                    self.known[pid] = False  # prioridade definida por outro (ex.: baixa de propósito)
+                    return
+                self.original[pid] = current
+            if proc.nice() != level:
+                proc.nice(level)
+        except psutil.Error:
+            self.original.pop(pid, None)
 
     def tick(self):
+        if not self.folders:
+            return
+        pids = set(psutil.pids())
+        for gone in [p for p in self.known if p not in pids]:
+            self.known.pop(gone, None)
+            self.original.pop(gone, None)
+        for pid in pids:
+            if pid != os.getpid() and self._belongs(pid) and pid not in self.original:
+                self._set(pid, self.ABOVE)
         hwnd = ctypes.windll.user32.GetForegroundWindow()
-        pid = wintypes.DWORD()
-        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        current = pid.value
-        for old_pid in list(self.boosted):
-            if old_pid != current:
-                self._restore(old_pid)
-        if current and current not in self.boosted and current != os.getpid():
-            try:
-                proc = psutil.Process(current)
-                exe = os.path.normcase(proc.exe() or "")
-                if proc.name().lower() in PROTECTED_NAMES or any(exe.startswith(d) for d in PROTECTED_DIRS):
-                    return
-                original = proc.nice()
-                if original == psutil.NORMAL_PRIORITY_CLASS:
-                    proc.nice(psutil.HIGH_PRIORITY_CLASS)
-                    self.boosted[current] = original
-            except psutil.Error:
-                pass
-
-    def _restore(self, pid):
-        original = self.boosted.pop(pid, None)
-        try:
-            if original is not None:
-                psutil.Process(pid).nice(original)
-        except psutil.Error:
-            pass
+        fg = wintypes.DWORD()
+        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(fg))
+        fg = fg.value if fg.value in self.original else None
+        if fg != self.focused:
+            if self.focused in self.original:
+                self._set(self.focused, self.ABOVE)
+            if fg:
+                self._set(fg, self.HIGH)
+            self.focused = fg
 
     def stop(self):
-        for pid in list(self.boosted):
-            self._restore(pid)
+        for pid, level in list(self.original.items()):
+            try:
+                psutil.Process(pid).nice(level)
+            except psutil.Error:
+                pass
+        self.original.clear()
+        self.known.clear()
+        self.focused = None

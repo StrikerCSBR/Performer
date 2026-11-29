@@ -75,6 +75,13 @@ def stylesheet(c: dict) -> str:
     QPushButton {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 6px;
                    padding: 7px 14px; }}
     QPushButton:hover {{ background: {c['surface_hover']}; }}
+    QPushButton#newMode {{ background: transparent; border: 2px dashed {c['border']}; border-radius: 10px;
+                           color: {c['muted']}; font-size: 11pt; }}
+    QPushButton#newMode:hover {{ border-color: {c['accent']}; color: {c['text']}; }}
+    QToolButton#cardMenu {{ background: transparent; border: none; color: {c['muted']}; font-size: 14pt;
+                            padding: 0 6px; }}
+    QToolButton#cardMenu:hover {{ color: {c['text']}; }}
+    QToolButton#cardMenu::menu-indicator {{ image: none; }}
     QPushButton#primary {{ background: {c['accent']}; color: {c['accent_text']}; border: none; font-weight: 600; }}
     QPushButton#primary:hover {{ background: {c['accent_hover']}; }}
 

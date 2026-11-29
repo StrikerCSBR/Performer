@@ -17,8 +17,8 @@ STRINGS = {
         "Every installed program, with search and removal through its official uninstaller.",
     ),
     "desc.modes": (
-        "Modos Gamer, Programação e Edição de vídeo, com os programas que você escolher.",
-        "Gamer, Programming and Video editing modes, using the programs you choose.",
+        "Crie modos para cada atividade e escolha os programas que cada um prioriza.",
+        "Create a mode for each activity and choose which programs each one prioritizes.",
     ),
     "desc.health": (
         "Verificação e reparo do Windows (SFC, DISM, CHKDSK) e saúde do disco.",
@@ -143,19 +143,19 @@ STRINGS = {
     "modes.video": ("Modo Edição de vídeo", "Video editing mode"),
     "modes.gamer.desc": ("Máximo desempenho para jogos, sem distrações.",
                          "Maximum performance for games, no distractions."),
-    "modes.dev.desc": ("Abre suas ferramentas de trabalho e silencia as notificações.",
-                       "Opens your dev tools and silences notifications."),
+    "modes.dev.desc": ("Prioriza suas ferramentas de trabalho e silencia as notificações.",
+                       "Prioritizes your dev tools and silences notifications."),
     "modes.video.desc": ("Libera processador e memória para editar e renderizar.",
                          "Frees CPU and memory for editing and rendering."),
     "modes.configure": ("Configurar", "Configure"),
     "modes.activate": ("Ativar", "Activate"),
     "modes.restore": ("Voltar ao normal", "Back to normal"),
     "modes.none": ("nenhum — clique em Configurar", "none — click Configure"),
-    "modes.sum.open": ("Abre", "Opens"),
+    "modes.sum.apps": ("Programas", "Programs"),
     "modes.sum.close": ("Fecha", "Closes"),
     "modes.sum.plan": ("Energia", "Power"),
     "modes.sum.mute": ("🔕 notificações pausadas", "🔕 notifications paused"),
-    "modes.sum.boost": ("⚡ prioridade ao programa em foco", "⚡ focused app priority"),
+    "modes.sum.boost": ("⚡ prioridade aos programas do modo", "⚡ mode programs prioritized"),
     "modes.sum.index": ("⏸ indexação pausada", "⏸ indexing paused"),
     "modes.plan.keep": ("Não alterar", "Don't change"),
     "modes.plan.balanced": ("Equilibrado", "Balanced"),
@@ -164,13 +164,29 @@ STRINGS = {
     "modes.loading": ("Lendo programas instalados…", "Reading installed programs…"),
     "modes.cfg.search": ("Buscar…", "Search…"),
     "modes.cfg.only_checked": ("Só os marcados", "Checked only"),
-    "modes.cfg.tab.open": ("Abrir", "Open"),
+    "modes.new": ("Novo modo", "New mode"),
+    "modes.menu.edit": ("Editar nome e ícone", "Edit name and icon"),
+    "modes.menu.delete": ("Excluir modo", "Delete mode"),
+    "modes.delete.confirm": ("Excluir o modo “{mode}”? As configurações dele serão perdidas.",
+                             "Delete the “{mode}” mode? Its settings will be lost."),
+    "modes.delete.active": ("Este modo está ativo. Use “Voltar ao normal” antes de excluí-lo.",
+                            "This mode is active. Use “Back to normal” before deleting it."),
+    "modes.cfg.tab.general": ("Geral", "General"),
+    "modes.cfg.name": ("Nome", "Name"),
+    "modes.cfg.name.ph": ("Ex.: Design, Estudo, Música…", "E.g. Design, Study, Music…"),
+    "modes.cfg.name.required": ("Dê um nome ao modo.", "Give the mode a name."),
+    "modes.cfg.icon": ("Ícone", "Icon"),
+    "modes.cfg.desc": ("Descrição", "Description"),
+    "modes.cfg.desc.ph": ("Opcional — uma frase sobre o modo", "Optional — one line about the mode"),
+    "modes.cfg.tab.apps": ("Programas do modo", "Mode programs"),
     "modes.cfg.tab.close": ("Fechar", "Close"),
     "modes.cfg.tab.settings": ("Ajustes", "Settings"),
-    "modes.cfg.open_hint": ("Marque os programas que devem ABRIR ao ativar o modo (lista do menu Iniciar, "
-                            "inclui jogos da Steam e apps da Store).",
-                            "Check the programs to OPEN when the mode turns on (Start menu list, "
-                            "including Steam games and Store apps)."),
+    "modes.cfg.apps_hint": ("Marque os programas que você PODE usar neste modo. Nada é aberto "
+                            "automaticamente: quando você abrir um deles, ele recebe prioridade, e o que "
+                            "estiver em uso na frente recebe prioridade máxima.",
+                            "Check the programs you MAY use in this mode. Nothing opens automatically: "
+                            "when you open one, it gets priority, and the one in use up front gets the "
+                            "highest priority."),
     "modes.cfg.close_hint": ("Marque os programas que devem FECHAR ao ativar o modo. Eles recebem o pedido "
                              "de fechar, como ao clicar no X — se algum pedir para salvar, nada é forçado.",
                              "Check the programs to CLOSE when the mode turns on. They're asked to close, "
@@ -179,11 +195,13 @@ STRINGS = {
     "modes.opt.mute": ("Pausar notificações do Windows", "Pause Windows notifications"),
     "modes.opt.mute.tip": ("Os avisos deixam de aparecer na tela enquanto o modo estiver ativo.",
                            "Pop-up notifications stop while the mode is on."),
-    "modes.opt.boost": ("Prioridade alta para o programa em foco", "High priority for the focused app"),
-    "modes.opt.boost.tip": ("O programa na frente (ex.: o jogo) recebe prioridade alta do processador. "
-                            "Funciona enquanto o Performer estiver aberto (pode ficar minimizado).",
-                            "The app in front (e.g. the game) gets high CPU priority. Works while "
-                            "Performer is open (it can be minimized)."),
+    "modes.opt.boost": ("Priorizar os programas do modo quando abertos", "Prioritize mode programs when open"),
+    "modes.opt.boost.tip": ("Aberto: prioridade acima do normal. Em uso (na frente): prioridade alta. "
+                            "Programas fora da lista não são alterados. Funciona enquanto o Performer "
+                            "estiver aberto (pode ficar minimizado).",
+                            "Open: above-normal priority. In use (in front): high priority. Programs "
+                            "outside the list are untouched. Works while Performer is open (it can be "
+                            "minimized)."),
     "modes.opt.index": ("Pausar a indexação de arquivos (pede administrador)",
                         "Pause file indexing (needs administrator)"),
     "modes.opt.index.tip": ("A pesquisa do Windows para de ler o disco em segundo plano. A busca por "
@@ -200,16 +218,15 @@ STRINGS = {
                            "Everything can be undone with “Back to normal”."),
     "modes.step.plan": ("Trocar o plano de energia: {frm} → {to}", "Switch power plan: {frm} → {to}"),
     "modes.step.close": ("Fechar: {names}", "Close: {names}"),
-    "modes.step.open": ("Abrir: {names}", "Open: {names}"),
     "modes.step.mute": ("Pausar as notificações do Windows", "Pause Windows notifications"),
-    "modes.step.boost": ("Dar prioridade alta ao programa em foco", "Give high priority to the focused app"),
+    "modes.step.boost": ("Priorizar quando abertos: {names}", "Prioritize when open: {names}"),
     "modes.step.index": ("Pausar a indexação de arquivos", "Pause file indexing"),
     "modes.needs_admin": ("(o Windows vai pedir permissão)", "(Windows will ask for permission)"),
     "modes.applying": ("Aplicando…", "Applying…"),
     "modes.done": ("Modo ativado.", "Mode activated."),
     "modes.partial": ("Algumas ações não funcionaram:\n{e}", "Some actions didn't work:\n{e}"),
-    "modes.active": ("{icon} <b>{mode} ativo</b> desde {since}. O Performer guardou como o sistema estava.",
-                     "{icon} <b>{mode} active</b> since {since}. Performer saved how the system was."),
+    "modes.active": ("<b>{mode} ativo</b> desde {since}. O Performer guardou como o sistema estava.",
+                     "<b>{mode} active</b> since {since}. Performer saved how the system was."),
     "modes.not_closed": ("Não fecharam (podem estar pedindo para salvar): {names}",
                          "Didn't close (may be asking to save): {names}"),
     "modes.restore.title": ("Voltar ao normal? Isto será desfeito:", "Go back to normal? This will be undone:"),
@@ -217,7 +234,7 @@ STRINGS = {
     "modes.restore.mute": ("Notificações voltam a aparecer", "Notifications come back"),
     "modes.restore.index": ("Indexação de arquivos volta a funcionar (pode pedir permissão)",
                             "File indexing resumes (may ask for permission)"),
-    "modes.restore.boost": ("Prioridade do programa em foco volta ao normal", "Focused app priority returns to normal"),
+    "modes.restore.boost": ("Prioridade dos programas do modo volta ao normal", "Mode programs return to normal priority"),
     "modes.restore.nothing": ("Nenhuma configuração foi alterada.", "No settings were changed."),
     "modes.restore.reopen": ("Reabrir os {n} programas que foram fechados", "Reopen the {n} programs that were closed"),
     "modes.restoring": ("Restaurando…", "Restoring…"),
