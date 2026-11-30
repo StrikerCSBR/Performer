@@ -10,3 +10,4 @@ dist/
 .vscode/
 *.log
 packaging/version_info.txt
+sensors_runtime/

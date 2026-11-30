@@ -70,8 +70,10 @@ class MainWindow(QMainWindow):
             "monitor": MonitorPage,
             "cleanup": lambda: CleanupPage(on_elevate=self._elevate),
         }
+        # Abas são montadas só quando abertas pela primeira vez (abre mais rápido e usa menos memória)
+        self.factories = factories
         for key in PAGES:
-            self._add_page(key, factories[key]())
+            self._add_page(key, QWidget())
         self.settings_page = SettingsPage(settings)
         self.settings_page.theme_changed.connect(on_theme_change)
         self.settings_page.language_changed.connect(self._change_language)
@@ -130,7 +132,20 @@ class MainWindow(QMainWindow):
         self.nav.addItem(QListWidgetItem())
         self.stack.addWidget(widget)
 
+    def page(self, row):
+        """Devolve a aba (montando-a na primeira vez)."""
+        key = self.page_keys[row]
+        current = self.stack.widget(row)
+        if key in self.factories and type(current) is QWidget:
+            built = self.factories[key]()
+            self.stack.insertWidget(row, built)
+            self.stack.removeWidget(current)
+            current.deleteLater()
+            current = built
+        return current
+
     def _on_page(self, row):
+        self.page(row)
         self.stack.setCurrentIndex(row)
         self.settings.last_page = row
 

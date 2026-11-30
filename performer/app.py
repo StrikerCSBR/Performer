@@ -4,6 +4,7 @@ import os
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import QLibraryInfo, QTranslator
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -22,7 +23,14 @@ def selftest(out_path: str) -> int:
     import time
     import traceback
 
-    from performer.core import cleanup, hardware, health, modes, monitor, programs, startup, updater
+    from performer.core import cleanup, hardware, health, modes, monitor, programs, sensors, startup, tweaks, updater
+
+    def _sensors_once():
+        import subprocess
+        out = subprocess.run([str(sensors.helper()), "--once"], capture_output=True, text=True, timeout=60,
+                             cwd=str(sensors.runtime_dir()), creationflags=0x08000000).stdout
+        groups = sensors.organize(json.loads(out.strip().splitlines()[-1]))
+        return [f"{g['hw']}: {len(g['temps'])} temp, {len(g['fans'])} vent." for g in groups]
 
     checks = {
         "programs": lambda: len(programs.list_programs()),
@@ -36,6 +44,8 @@ def selftest(out_path: str) -> int:
         "monitor": lambda: (lambda s: (time.sleep(1), s.sample()["cpu"])[1])(monitor.Sampler()),
         "gpu": lambda: (monitor.Sampler().gpu() or {}).get("util"),
         "updater": lambda: updater.check()["available"],
+        "sensors": lambda: _sensors_once(),
+        "tweaks": lambda: {k: g() for k, (g, _) in tweaks.TWEAKS.items()},
         "icon": lambda: (Path(__file__).resolve().parent / "assets" / "icon.ico").exists(),
     }
     results = {"version": __version__, "frozen": bool(getattr(sys, "frozen", False))}
@@ -68,6 +78,17 @@ def main() -> int:
 
     settings = Settings()
     i18n.lang = settings.language
+
+    # Botões padrão do Qt (Sim/Não, OK, Cancelar) no idioma escolhido
+    translator = QTranslator(app)
+
+    def load_qt_translation():
+        app.removeTranslator(translator)
+        if i18n.lang == "pt" and translator.load("qtbase_pt_BR", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+            app.installTranslator(translator)
+
+    load_qt_translation()
+    i18n.changed.connect(load_qt_translation)
 
     def change_theme(name: str):
         settings.theme = name

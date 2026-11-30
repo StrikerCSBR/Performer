@@ -4,12 +4,16 @@ from collections import deque
 from PySide6.QtCore import QPointF, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
-    QHeaderView, QAbstractItemView,
+    QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
+    QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from performer import APP_NAME
+
 from performer.core import monitor as mon
-from performer.core.tasks import track
+from performer.core import sensors as sens
+from performer.core.winapi import Cancelled
+from performer.core.tasks import run_async, track
 from performer.core.i18n import tr
 from performer.ui import theme
 from performer.ui.pages import BasePage
@@ -120,9 +124,28 @@ class MonitorPage(BasePage):
         self.body.addSpacing(10)
         self.body.addWidget(self.hint)
 
+        bottom = QHBoxLayout()
+        bottom.setSpacing(12)
+        # --- Painel de sensores (todos os componentes)
+        self.sensors_card = QFrame(objectName="card")
+        sl = QVBoxLayout(self.sensors_card)
+        sl.setContentsMargins(16, 14, 16, 14)
+        self.sensors_title = QLabel(objectName="cardTitle")
+        self.sensors_text = QLabel(wordWrap=True)
+        self.sensors_text.setTextFormat(Qt.RichText)
+        self.sensors_text.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.adv_note = QLabel(objectName="muted", wordWrap=True)
+        self.adv_btn = QPushButton(objectName="primary")
+        self.adv_btn.clicked.connect(self._advanced)
+        sl.addWidget(self.sensors_title)
+        sl.addWidget(self.sensors_text, 1)
+        sl.addWidget(self.adv_note)
+        sl.addWidget(self.adv_btn, 0, Qt.AlignLeft)
+        bottom.addWidget(self.sensors_card, 1)
+        # --- Processos
+        procs_box = QVBoxLayout()
         self.procs_title = QLabel(objectName="cardTitle")
-        self.body.addSpacing(10)
-        self.body.addWidget(self.procs_title)
+        procs_box.addWidget(self.procs_title)
         self.procs = QTableWidget(0, 3)
         self.procs.verticalHeader().hide()
         self.procs.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -136,13 +159,19 @@ class MonitorPage(BasePage):
         h.setSectionResizeMode(2, QHeaderView.Fixed)
         h.resizeSection(1, 110)
         h.resizeSection(2, 130)
-        self.body.addWidget(self.procs, 1)
+        procs_box.addWidget(self.procs, 1)
+        bottom.addLayout(procs_box, 1)
+        self.body.addSpacing(10)
+        self.body.addLayout(bottom, 1)
         self.gpu_idle_hot = 0
+        self.reader = sens.SensorReader()
         self._retranslate()
 
     # Só coleta com a aba visível: o Monitor não pesa no PC quando você não está olhando
     def showEvent(self, event):
         super().showEvent(event)
+        self.reader.start()
+        self._update_advanced()
         if not self.worker:
             self.worker = MonitorWorker()
             self.worker.sampled.connect(self._update)
@@ -153,6 +182,7 @@ class MonitorPage(BasePage):
         self.shutdown()
 
     def shutdown(self):
+        self.reader.stop()
         if self.worker:
             self.worker.stop()
             self.worker.wait(3000)
@@ -191,16 +221,24 @@ class MonitorPage(BasePage):
         self.net.detail.setText(tr("mon.net.detail", down=rate(d["net_down"]), up=rate(d["net_up"])))
         self.net.chart.push(d["net_down"] + d["net_up"])
 
-        temps = []
-        if g and g.get("temp") is not None:
-            temps.append(tr("mon.temp.gpu", t=f"{g['temp']:.0f}"))
-        if d.get("acpi") is not None:
-            temps.append(tr("mon.temp.acpi", t=f"{d['acpi']:.0f}"))
-        main_temp = g["temp"] if g and g.get("temp") is not None else d.get("acpi")
-        self.temps.value.setText(f"{main_temp:.0f} °C" if main_temp is not None else "—")
-        self.temps.detail.setText("<br>".join(temps + [f"<i>{tr('mon.temp.cpu_note')}</i>"]))
-        if main_temp is not None:
-            self.temps.chart.push(main_temp)
+        groups = sens.organize(self.reader.latest)
+        hottest = None  # (valor, componente) — o mais quente agora, considerando todos os sensores
+        for gr in groups:
+            for name, value, _ in gr["temps"]:
+                if not hottest or value > hottest[0]:
+                    hottest = (value, gr["hw"])
+        if not hottest and g and g.get("temp") is not None:
+            hottest = (g["temp"], tr("mon.gpu"))
+        for name, t in d.get("disks") or []:
+            if not any(gr["group"] == "disk" for gr in groups) and (not hottest or t > hottest[0]):
+                hottest = (t, name)
+        if hottest:
+            self.temps.value.setText(f"{hottest[0]:.0f} °C")
+            self.temps.detail.setText(tr("mon.temp.hottest", hw=hottest[1]))
+            self.temps.chart.push(hottest[0])
+        else:
+            self.temps.value.setText("—")
+        self._render_sensors(groups, d.get("disks"))
 
         if d.get("procs") is not None:
             procs = d["procs"]
@@ -214,6 +252,79 @@ class MonitorPage(BasePage):
                         item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     self.procs.setItem(r, c, item)
 
+    def _render_sensors(self, groups, disk_fallback):
+        warn_color = theme.current["warn"]
+        muted = theme.current["muted"]
+        rows = []
+        for gr in groups:
+            parts = []
+            for name, value, hot in gr["temps"]:
+                style = f" style='color:{warn_color}'" if hot else ""
+                parts.append(f"{name} <b{style}>{value:.0f} °C</b>")
+            for name, rpm in gr["fans"]:
+                parts.append(f"{name} <b>{rpm:.0f} RPM</b>" if rpm > 0 else f"{name} <b>{tr('mon.fan.stopped')}</b>")
+            label = tr(f"mon.grp.{gr['group']}") if gr["group"] != "other" else ""
+            head = f"<b>{gr['hw']}</b>" + (f" <span style='color:{muted}'>· {label}</span>" if label else "")
+            rows.append(head + "<br>" + " &nbsp;·&nbsp; ".join(parts))
+        # Discos pelo Windows (como administrador) quando o leitor não trouxe os discos
+        if not any(gr["group"] == "disk" for gr in groups):
+            for name, t in disk_fallback or []:
+                rows.append(f"<b>{name}</b> <span style='color:{muted}'>· {tr('mon.grp.disk')}</span><br>"
+                            f"{tr('mon.temp.word')} <b>{t:.0f} °C</b>")
+        if not rows:
+            rows.append(f"<span style='color:{muted}'>{tr('mon.sensors.none')}</span>")
+        self.sensors_text.setText("<br><br>".join(rows))
+
+    def _update_advanced(self):
+        if not sens.available():
+            self.adv_note.setText(tr("mon.adv.missing"))
+            self.adv_btn.hide()
+            return
+        state = sens.advanced_state()
+        self.adv_note.setText(tr(f"mon.adv.{state}"))
+        self.adv_note.setVisible(state != "ok")
+        self.adv_btn.setVisible(state != "ok")
+        self.adv_btn.setText(tr("mon.adv.btn") if state == "need_driver" else tr("btn.elevate"))
+
+    def _advanced(self):
+        state = sens.advanced_state()
+        if state == "need_admin":
+            self.window()._elevate()
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle(APP_NAME)
+        box.setIcon(QMessageBox.Question)
+        box.setText(tr("mon.adv.confirm.title"))
+        box.setInformativeText(tr("mon.adv.confirm.text"))
+        yes = box.addButton(tr("mon.adv.btn"), QMessageBox.AcceptRole)
+        box.addButton(tr("common.cancel"), QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is not yes:
+            return
+        self.adv_btn.setEnabled(False)
+        self.busy(True)
+        run_async(sens.install_pawnio, on_done=self._installed, on_error=self._install_failed)
+
+    def _install_failed(self, exc):
+        self.busy(False)
+        self.adv_btn.setEnabled(True)
+        if isinstance(exc, Cancelled):
+            QMessageBox.information(self, APP_NAME, tr("prog.uac_denied"))
+        else:
+            QMessageBox.warning(self, APP_NAME, tr("mon.adv.failed", e=exc))
+
+    def _installed(self, code):
+        self.busy(False)
+        self.adv_btn.setEnabled(True)
+        if sens.pawnio_installed():
+            self.reader.stop()
+            self.reader.start()
+            msg = tr("mon.adv.done") if sens.advanced_state() == "ok" else tr("mon.adv.done_admin")
+            QMessageBox.information(self, APP_NAME, msg)
+        else:
+            QMessageBox.warning(self, APP_NAME, tr("mon.adv.failed", e=f"código {code}"))
+        self._update_advanced()
+
     def retranslate(self):
         self.cpu.title.setText(tr("mon.cpu"))
         self.gpu.title.setText(tr("mon.gpu"))
@@ -222,5 +333,7 @@ class MonitorPage(BasePage):
         self.net.title.setText(tr("mon.net"))
         self.temps.title.setText(tr("mon.temps"))
         self.procs_title.setText(tr("mon.procs"))
+        self.sensors_title.setText(tr("mon.sensors"))
+        self._update_advanced()
         self.procs.setHorizontalHeaderLabels([tr("mon.col.proc"), tr("mon.col.cpu"), tr("mon.col.ram")])
         self.hint.setText(tr("mon.gpu.idle_hint"))

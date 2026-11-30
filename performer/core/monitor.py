@@ -71,6 +71,28 @@ class Sampler:
         self._acpi_cache = (now, value)
         return value
 
+    def disk_temps(self) -> list[tuple[str, float]] | None:
+        """Temperatura de cada disco (SMART). Só como administrador; consultado a cada 30 s."""
+        now = time.monotonic()
+        cache = getattr(self, "_disk_cache", (0.0, None))
+        if now - cache[0] < 30:
+            return cache[1]
+        temps = None
+        if admin.is_admin():
+            r = winapi.powershell(
+                "Get-PhysicalDisk | ForEach-Object { $t = ($_ | Get-StorageReliabilityCounter -ErrorAction "
+                "SilentlyContinue).Temperature; if ($t) { '{0}|{1}' -f $_.FriendlyName, $t } }", timeout=20)
+            temps = []
+            for line in r.stdout.splitlines():
+                name, _, t = line.rpartition("|")
+                try:
+                    if 0 < float(t) < 120:
+                        temps.append((name.strip(), float(t)))
+                except ValueError:
+                    continue
+        self._disk_cache = (now, temps)
+        return temps
+
     def top_processes(self, n=8) -> list[dict]:
         alive = {}
         for p in psutil.process_iter(["name", "memory_info"]):
@@ -122,6 +144,7 @@ class Sampler:
             "net_down": max(0.0, n_down), "net_up": max(0.0, n_up),
             "gpu": self.gpu(),
             "acpi": self.acpi_temp(),
+            "disks": self.disk_temps(),
             "procs": self.top_processes() if self._tick % 2 == 0 else None,
             "uptime": time.time() - psutil.boot_time(),
         }

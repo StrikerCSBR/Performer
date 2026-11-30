@@ -127,9 +127,16 @@ class ConfigDialog(QDialog):
         self.boost.setChecked(cfg.boost_apps)
         self.index = QCheckBox(tr("modes.opt.index"))
         self.index.setChecked(cfg.pause_indexing)
+        self.effects = QCheckBox(tr("modes.opt.effects"))
+        self.effects.setChecked(cfg.reduce_effects)
+        self.gamemode = QCheckBox(tr("modes.opt.gamemode"))
+        self.gamemode.setChecked(cfg.game_mode)
+        self.gamedvr = QCheckBox(tr("modes.opt.gamedvr"))
+        self.gamedvr.setChecked(cfg.no_game_dvr)
         form.addRow(tr("modes.opt.plan"), self.plan)
         for box, tip in ((self.mute, "modes.opt.mute.tip"), (self.boost, "modes.opt.boost.tip"),
-                         (self.index, "modes.opt.index.tip")):
+                         (self.effects, "modes.opt.effects.tip"), (self.gamemode, "modes.opt.gamemode.tip"),
+                         (self.gamedvr, "modes.opt.gamedvr.tip"), (self.index, "modes.opt.index.tip")):
             form.addRow(box)
             form.addRow(QLabel(tr(tip), objectName="muted", wordWrap=True))
 
@@ -166,6 +173,8 @@ class ConfigDialog(QDialog):
             apps=self.apps_list.selected(), close=self.close_list.selected(),
             plan=self.plan.currentData(), mute_notifications=self.mute.isChecked(),
             boost_apps=self.boost.isChecked(), pause_indexing=self.index.isChecked(),
+            reduce_effects=self.effects.isChecked(), game_mode=self.gamemode.isChecked(),
+            no_game_dvr=self.gamedvr.isChecked(),
             name=name, icon=self.icon.currentData(), desc=desc,
         )
 
@@ -336,7 +345,10 @@ class ModesPage(BasePage):
         ]
         extras = [tr(k) for k, on in (("modes.sum.mute", cfg.mute_notifications),
                                       ("modes.sum.boost", cfg.boost_apps and bool(cfg.apps)),
-                                      ("modes.sum.index", cfg.pause_indexing)) if on]
+                                      ("modes.sum.index", cfg.pause_indexing),
+                                      ("modes.sum.effects", cfg.reduce_effects),
+                                      ("modes.sum.gamemode", cfg.game_mode),
+                                      ("modes.sum.gamedvr", cfg.no_game_dvr)) if on]
         if extras:
             lines.append(" · ".join(extras))
         return "<br>".join(lines)
@@ -526,6 +538,8 @@ class ModesPage(BasePage):
             lines.append("• " + tr("modes.restore.index"))
         if state.get("boost"):
             lines.append("• " + tr("modes.restore.boost"))
+        if state.get("tweaks_before"):
+            lines.append("• " + tr("modes.restore.tweaks"))
         box.setInformativeText("\n".join(lines) or tr("modes.restore.nothing"))
         reopen = QCheckBox(tr("modes.restore.reopen", n=len(state.get("closed", []))))
         reopen.setChecked(True)

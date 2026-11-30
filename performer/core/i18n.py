@@ -216,6 +216,29 @@ STRINGS = {
                             "arquivos fica mais lenta até você voltar ao normal.",
                             "Windows Search stops reading the disk in the background. File search is "
                             "slower until you go back to normal."),
+    "modes.opt.effects": ("Reduzir efeitos visuais (animações e transparência)",
+                          "Reduce visual effects (animations and transparency)"),
+    "modes.opt.effects.tip": ("Janelas abrem e fecham sem animação e sem fundo translúcido: o Windows responde mais "
+                              "rápido e sobra mais placa de vídeo para o que importa.",
+                              "Windows open and close without animation or translucent backgrounds: Windows feels "
+                              "snappier and the graphics card is freed for what matters."),
+    "modes.opt.gamemode": ("Ligar o Modo de Jogo do Windows", "Turn on Windows Game Mode"),
+    "modes.opt.gamemode.tip": ("O Windows prioriza o jogo e adia atualizações e tarefas em segundo plano enquanto você joga.",
+                               "Windows prioritizes the game and postpones updates and background tasks while you play."),
+    "modes.opt.gamedvr": ("Desligar a gravação em segundo plano do Xbox", "Turn off Xbox background recording"),
+    "modes.opt.gamedvr.tip": ("Evita que o Windows fique gravando os últimos minutos do jogo o tempo todo (pesa na "
+                              "placa de vídeo e no disco). A captura manual com Win+G continua funcionando.",
+                              "Stops Windows from constantly recording the last minutes of gameplay (costs GPU and "
+                              "disk). Manual capture with Win+G still works."),
+    "modes.sum.effects": ("✨ efeitos reduzidos", "✨ effects reduced"),
+    "modes.sum.gamemode": ("🎮 Modo de Jogo", "🎮 Game Mode"),
+    "modes.sum.gamedvr": ("📹 sem gravação de fundo", "📹 no background recording"),
+    "modes.step.tweak_animations": ("Desligar animações do Windows", "Turn off Windows animations"),
+    "modes.step.tweak_transparency": ("Desligar a transparência do Windows", "Turn off Windows transparency"),
+    "modes.step.tweak_game_mode": ("Ligar o Modo de Jogo do Windows", "Turn on Windows Game Mode"),
+    "modes.step.tweak_game_dvr": ("Desligar a gravação em segundo plano do Xbox", "Turn off Xbox background recording"),
+    "modes.restore.tweaks": ("Efeitos visuais, Modo de Jogo e gravação do Xbox voltam como estavam",
+                             "Visual effects, Game Mode and Xbox recording return to how they were"),
     "modes.preparing": ("Preparando a prévia…", "Preparing preview…"),
     "modes.nothing": ("Nada a fazer: o sistema já está como este modo pede.",
                       "Nothing to do: the system is already set the way this mode asks."),
@@ -542,6 +565,45 @@ STRINGS = {
     "mon.net.detail": ("↓ {down} · ↑ {up}", "↓ {down} · ↑ {up}"),
     "mon.temp.gpu": ("Placa de vídeo: {t} °C", "Graphics card: {t} °C"),
     "mon.temp.acpi": ("Placa-mãe (sensor ACPI): {t} °C", "Motherboard (ACPI sensor): {t} °C"),
+    "mon.temp.disk": ("Disco {name}: {t} °C", "Disk {name}: {t} °C"),
+    "mon.temp.disk_admin": ("A temperatura dos discos aparece ao abrir como administrador.",
+                            "Disk temperatures show when running as administrator."),
+    "mon.temp.hottest": ("Mais quente agora: {hw}", "Hottest right now: {hw}"),
+    "mon.fan.stopped": ("parada (0 RPM)", "stopped (0 RPM)"),
+    "mon.temp.word": ("Temperatura", "Temperature"),
+    "mon.sensors": ("Temperaturas e ventoinhas", "Temperatures and fans"),
+    "mon.sensors.none": ("Lendo sensores…", "Reading sensors…"),
+    "mon.grp.cpu": ("processador", "processor"),
+    "mon.grp.board": ("placa-mãe", "motherboard"),
+    "mon.grp.gpu": ("placa de vídeo", "graphics card"),
+    "mon.grp.ram": ("memória", "memory"),
+    "mon.grp.disk": ("disco", "disk"),
+    "mon.grp.psu": ("fonte", "power supply"),
+    "mon.grp.cooler": ("refrigeração", "cooling"),
+    "mon.adv.btn": ("Ativar sensores avançados", "Enable advanced sensors"),
+    "mon.adv.need_driver": ("Processador, placa-mãe (VRM, chipset), ventoinhas do gabinete e discos precisam do "
+                            "driver de leitura PawnIO, que é opcional.",
+                            "Processor, motherboard (VRM, chipset), case fans and disks need the optional PawnIO "
+                            "reading driver."),
+    "mon.adv.need_admin": ("Driver instalado. Abra como administrador para ver processador, placa-mãe e discos.",
+                           "Driver installed. Run as administrator to see processor, motherboard and disks."),
+    "mon.adv.ok": ("", ""),
+    "mon.adv.missing": ("Leitor de sensores não encontrado nesta instalação.", "Sensor reader not found in this installation."),
+    "mon.adv.confirm.title": ("Instalar o driver de sensores PawnIO?", "Install the PawnIO sensor driver?"),
+    "mon.adv.confirm.text": ("• É um driver assinado pelo autor (namazso), usado por ferramentas conhecidas como "
+                             "LibreHardwareMonitor e FanControl.\n"
+                             "• Ele só LÊ sensores de temperatura e ventoinhas; o Performer não altera nada do hardware.\n"
+                             "• Roda no núcleo do Windows, por isso o Windows pede permissão de administrador.\n"
+                             "• Pode ser removido quando quiser em Configurações → Aplicativos → PawnIO.",
+                             "• It's a driver signed by its author (namazso), used by well-known tools such as "
+                             "LibreHardwareMonitor and FanControl.\n"
+                             "• It only READS temperature and fan sensors; Performer doesn't change any hardware.\n"
+                             "• It runs in the Windows kernel, so Windows asks for administrator permission.\n"
+                             "• You can remove it anytime in Settings → Apps → PawnIO."),
+    "mon.adv.done": ("Sensores avançados ativados.", "Advanced sensors enabled."),
+    "mon.adv.done_admin": ("Driver instalado. Abra o Performer como administrador para ver todos os sensores.",
+                           "Driver installed. Run Performer as administrator to see every sensor."),
+    "mon.adv.failed": ("Não foi possível instalar o driver: {e}", "Couldn't install the driver: {e}"),
     "mon.temp.cpu_note": ("A temperatura do processador AMD/Intel exige um driver especial que o Windows não "
                           "expõe; o Performer não instala drivers por segurança.",
                           "AMD/Intel CPU temperature needs a special driver Windows doesn't expose; "

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import psutil
 
-from performer.core import admin, winapi
+from performer.core import admin, tweaks, winapi
 
 DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / "StrikerCSBR" / "Performer"
 CONFIG_FILE = DATA_DIR / "modes.json"
@@ -49,6 +49,9 @@ class ModeConfig:
     mute_notifications: bool = True
     boost_apps: bool = True
     pause_indexing: bool = False
+    reduce_effects: bool = False   # sem animações e sem transparência
+    game_mode: bool = False        # Modo de Jogo do Windows ligado
+    no_game_dvr: bool = False      # sem gravação em segundo plano do Xbox
     # Aparência. Vazio nos modos originais = texto traduzido automaticamente (pt/en)
     name: str = ""
     icon: str = ""
@@ -99,6 +102,9 @@ def _parse_mode(mid: str, data: dict) -> ModeConfig:
         mute_notifications=bool(data.get("mute_notifications", True)),
         boost_apps=bool(data.get("boost_apps", data.get("boost_foreground", True))),
         pause_indexing=bool(data.get("pause_indexing", False)),
+        reduce_effects=bool(data.get("reduce_effects", False)),
+        game_mode=bool(data.get("game_mode", False)),
+        no_game_dvr=bool(data.get("no_game_dvr", False)),
         name=str(data.get("name") or ""),
         icon=str(data.get("icon") or default_icon),
         desc=str(data.get("desc") or ""),
@@ -355,7 +361,29 @@ def preview(mode: str, cfg: ModeConfig) -> list[Step]:
         steps.append(Step("boost", {"names": [a.name for a in cfg.apps]}))
     if cfg.pause_indexing and indexing_running():
         steps.append(Step("index", needs_admin=not admin.is_admin()))
+    for key in wanted_tweaks(cfg):
+        steps.append(Step(f"tweak_{key}"))
     return steps
+
+
+def wanted_tweaks(cfg: ModeConfig) -> dict[str, bool]:
+    """Ajustes do Windows que este modo quer mudar (só os que ainda não estão como o modo pede)."""
+    want = {}
+    if cfg.reduce_effects:
+        want["animations"] = False
+        want["transparency"] = False
+    if cfg.game_mode:
+        want["game_mode"] = True
+    if cfg.no_game_dvr:
+        want["game_dvr"] = False
+    out = {}
+    for key, value in want.items():
+        try:
+            if tweaks.TWEAKS[key][0]() != value:
+                out[key] = value
+        except OSError:
+            continue
+    return out
 
 
 def activate(mode: str, cfg: ModeConfig) -> dict:
@@ -370,6 +398,7 @@ def activate(mode: str, cfg: ModeConfig) -> dict:
         "indexing_stopped": previous.get("indexing_stopped", False) if previous else False,
         "closed": previous.get("closed", []) if previous else [],
         "boost": bool(cfg.boost_apps and cfg.apps),
+        "tweaks_before": dict(previous.get("tweaks_before", {})) if previous else {},
         "problems": [],
         "not_closed": [],
     }
@@ -399,6 +428,15 @@ def activate(mode: str, cfg: ModeConfig) -> dict:
         set_notifications(False)
         _write_json(ACTIVE_FILE, state)
 
+    for key, value in wanted_tweaks(cfg).items():
+        get, set_ = tweaks.TWEAKS[key]
+        try:
+            state["tweaks_before"].setdefault(key, get())  # guarda o estado de antes do primeiro modo
+            set_(value)
+        except OSError as exc:
+            state["problems"].append(f"{key}: {exc}")
+    _write_json(ACTIVE_FILE, state)
+
     if cfg.pause_indexing and indexing_running():
         try:
             _service("stop")
@@ -427,6 +465,11 @@ def restore(reopen_closed: bool = True) -> list[str]:
             set_notifications(True)
         except OSError as exc:
             problems.append(f"notifications: {exc}")
+    for key, original in (state.get("tweaks_before") or {}).items():
+        try:
+            tweaks.TWEAKS[key][1](bool(original))
+        except (OSError, KeyError) as exc:
+            problems.append(f"{key}: {exc}")
     if state.get("indexing_stopped"):
         try:
             _service("start")

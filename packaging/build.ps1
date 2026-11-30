@@ -31,6 +31,10 @@ VSVersionInfo(
 # 3) Ícone
 & $py (Join-Path $PSScriptRoot "make_icon.py")
 
+# 3b) Sensores avançados (baixa versões fixas e confere o SHA-256)
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build_sensors.ps1")
+if ($LASTEXITCODE -ne 0) { throw "Falha ao montar os sensores" }
+
 # 4) Executável (PyInstaller)
 & $py -m PyInstaller --noconfirm --clean --distpath dist --workpath build\pyinstaller (Join-Path $PSScriptRoot "performer.spec")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }

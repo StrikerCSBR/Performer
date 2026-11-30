@@ -16,6 +16,20 @@ a = Analysis(
               "PySide6.QtXml", "PySide6.QtDBus", "PySide6.QtConcurrent", "PySide6.QtOpenGL"],
     noarchive=False,
 )
+# Remove o que o Performer não usa: renderizador 3D por software, rede do Qt, plugins extras
+# e traduções do Qt (fica só português do Brasil).
+DROP_BIN = ("opengl32sw.dll", "qt6network.dll", "qdirect2d.dll", "qminimal.dll", "qoffscreen.dll",
+            "qmodernwindowsstyle.dll", "qtuiotouchplugin.dll", "qgif.dll", "qicns.dll", "qjpeg.dll", "qtga.dll",
+            "qtiff.dll", "qwbmp.dll", "qwebp.dll", "qsvg.dll", "qsvgicon.dll", "qt6svg.dll")
+a.binaries = [b for b in a.binaries if Path(b[0]).name.lower() not in DROP_BIN]
+a.datas = [d for d in a.datas
+           if not ("translations" in d[0].replace("\\", "/").lower() and "qtbase_pt_br" not in d[0].lower())]
+
+# Sensores avançados (leitor + LibreHardwareMonitorLib + instalador do PawnIO), se a pasta existir
+SENSORS = ROOT / "sensors_runtime"
+if SENSORS.is_dir():
+    a.datas += [(f"sensors/{f.name}", str(f), "DATA") for f in SENSORS.iterdir() if f.is_file()]
+
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
