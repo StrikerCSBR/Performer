@@ -41,3 +41,11 @@ class Settings:
     @last_page.setter
     def last_page(self, value: int):
         self._qs.setValue("ui/last_page", int(value))
+
+    @property
+    def auto_update(self) -> bool:
+        return str(self._qs.value("updates/auto_check", "true")).lower() == "true"
+
+    @auto_update.setter
+    def auto_update(self, value: bool):
+        self._qs.setValue("updates/auto_check", "true" if value else "false")

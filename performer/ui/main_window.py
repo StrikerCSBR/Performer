@@ -1,29 +1,33 @@
-"""Janela principal: menu lateral + área de páginas."""
+"""Janela principal: menu lateral, faixa de atualização e área de páginas."""
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow,
-    QMessageBox, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar,
+    QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from performer import APP_NAME
-from performer.core import admin
+from performer.core import admin, updater
 from performer.core.i18n import i18n, tr
-from performer.ui.hardware_page import HardwarePage
+from performer.core.tasks import run_async
 from performer.ui.cleanup_page import CleanupPage
+from performer.ui.hardware_page import HardwarePage
 from performer.ui.health_page import HealthPage
 from performer.ui.modes_page import ModesPage
-from performer.ui.pages import PlaceholderPage, SettingsPage
+from performer.ui.monitor_page import MonitorPage
+from performer.ui.pages import SettingsPage
 from performer.ui.programs_page import ProgramsPage
+from performer.ui.startup_page import StartupPage
 
-# (chave, etapa em que a página fica pronta)
-PAGES = [
-    ("programs", 2),
-    ("modes", 4),
-    ("health", 5),
-    ("hardware", 3),
-    ("startup", 6),
-    ("monitor", 6),
-    ("cleanup", 5),
-]
+ICON = Path(__file__).resolve().parent.parent / "assets" / "icon.ico"
+PAGES = ("programs", "modes", "health", "hardware", "startup", "monitor", "cleanup")
+
+
+class _Relay(QObject):
+    """Leva o andamento do download (thread de fundo) para a tela com segurança."""
+    value = Signal(int)
 
 
 class MainWindow(QMainWindow):
@@ -31,7 +35,10 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings
         self.is_admin = admin.is_admin()
+        self.update_info = None
         self.setWindowTitle(APP_NAME)
+        if ICON.exists():
+            self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1100, 700)
         self.setMinimumSize(860, 560)
 
@@ -54,23 +61,21 @@ class MainWindow(QMainWindow):
         self.nav = QListWidget(objectName="nav")
         self.stack = QStackedWidget()
         self.page_keys = []
-        for key, stage in PAGES:
-            if key == "programs":
-                page = ProgramsPage()
-            elif key == "hardware":
-                page = HardwarePage()
-            elif key == "modes":
-                page = ModesPage()
-            elif key == "health":
-                page = HealthPage(on_elevate=self._elevate)
-            elif key == "cleanup":
-                page = CleanupPage(on_elevate=self._elevate)
-            else:
-                page = PlaceholderPage(key, stage)
-            self._add_page(key, page)
+        factories = {
+            "programs": ProgramsPage,
+            "modes": ModesPage,
+            "health": lambda: HealthPage(on_elevate=self._elevate),
+            "hardware": HardwarePage,
+            "startup": lambda: StartupPage(on_elevate=self._elevate),
+            "monitor": MonitorPage,
+            "cleanup": lambda: CleanupPage(on_elevate=self._elevate),
+        }
+        for key in PAGES:
+            self._add_page(key, factories[key]())
         self.settings_page = SettingsPage(settings)
         self.settings_page.theme_changed.connect(on_theme_change)
         self.settings_page.language_changed.connect(self._change_language)
+        self.settings_page.check_updates.connect(lambda: self._check_updates(manual=True))
         self._add_page("settings", self.settings_page)
         side.addWidget(self.nav, 1)
 
@@ -82,8 +87,34 @@ class MainWindow(QMainWindow):
         side.addSpacing(6)
         side.addWidget(self.elevate_btn)
 
+        # --- Área da direita: faixa de atualização + páginas ---
+        right = QWidget()
+        rlay = QVBoxLayout(right)
+        rlay.setContentsMargins(0, 0, 0, 0)
+        rlay.setSpacing(0)
+        self.update_bar = QFrame(objectName="updateBar")
+        ulay = QHBoxLayout(self.update_bar)
+        ulay.setContentsMargins(24, 8, 16, 8)
+        self.update_text = QLabel(wordWrap=True)
+        self.update_progress = QProgressBar(textVisible=True)
+        self.update_progress.setFixedWidth(180)
+        self.update_progress.hide()
+        self._relay = _Relay()
+        self._relay.value.connect(self.update_progress.setValue)
+        self.update_btn = QPushButton(objectName="primary")
+        self.update_btn.clicked.connect(self._install_update)
+        self.later_btn = QPushButton()
+        self.later_btn.clicked.connect(self.update_bar.hide)
+        ulay.addWidget(self.update_text, 1)
+        ulay.addWidget(self.update_progress)
+        ulay.addWidget(self.later_btn)
+        ulay.addWidget(self.update_btn)
+        self.update_bar.hide()
+        rlay.addWidget(self.update_bar)
+        rlay.addWidget(self.stack, 1)
+
         layout.addWidget(sidebar)
-        layout.addWidget(self.stack, 1)
+        layout.addWidget(right, 1)
 
         self.nav.currentRowChanged.connect(self._on_page)
         start = self.settings.last_page
@@ -91,6 +122,8 @@ class MainWindow(QMainWindow):
 
         i18n.changed.connect(self._retranslate)
         self._retranslate()
+        if self.settings.auto_update:
+            self._check_updates(manual=False)
 
     def _add_page(self, key, widget):
         self.page_keys.append(key)
@@ -115,6 +148,65 @@ class MainWindow(QMainWindow):
             self.badge.setText("● " + tr("status.user"))
             self.badge.setToolTip(tr("status.user.tip"))
         self.elevate_btn.setText(tr("btn.elevate"))
+        self.later_btn.setText(tr("upd.later"))
+        self.update_btn.setText(tr("upd.install"))
+        if self.update_info:
+            self.update_text.setText(self._available_text())
+
+    # ------------------------------------------------------------ atualizações
+
+    def _available_text(self):
+        key = "upd.available" if updater.is_installed() else "upd.available.dev"
+        return tr(key, v=self.update_info["version"])
+
+    def _check_updates(self, manual: bool):
+        self.settings_page.set_update_status("upd.checking")
+
+        def done(result):
+            info = result.get("info")
+            if result.get("available"):
+                self.update_info = info
+                self.update_text.setText(self._available_text())
+                self.update_btn.setVisible(updater.is_installed())
+                self.update_bar.show()
+                self.settings_page.set_update_status("upd.status.new", v=info["version"])
+            else:
+                self.settings_page.set_update_status("upd.latest")
+                if manual:
+                    QMessageBox.information(self, APP_NAME, tr("upd.latest"))
+
+        def failed(_exc):
+            self.settings_page.set_update_status("upd.offline")
+            if manual:
+                QMessageBox.information(self, APP_NAME, tr("upd.offline"))
+
+        run_async(updater.check, on_done=done, on_error=failed)
+
+    def _install_update(self):
+        info = self.update_info
+        if not info or not updater.is_installed():
+            return
+        if QMessageBox.question(self, APP_NAME, tr("upd.confirm", v=info["version"])) != QMessageBox.Yes:
+            return
+        self.update_btn.setEnabled(False)
+        self.later_btn.setEnabled(False)
+        self.update_progress.setValue(0)
+        self.update_progress.show()
+
+        def downloaded(path):
+            updater.run_installer(path)
+            self.close()
+
+        def failed(exc):
+            self.update_progress.hide()
+            self.update_btn.setEnabled(True)
+            self.later_btn.setEnabled(True)
+            QMessageBox.warning(self, APP_NAME, tr("upd.failed", e=exc))
+
+        run_async(updater.download, info, on_done=downloaded, on_error=failed,
+                  progress=lambda d, t: self._relay.value.emit(int(d * 100 / t)) if t else None)
+
+    # ------------------------------------------------------------ janela
 
     def closeEvent(self, event):
         working = [self.stack.widget(i) for i in range(self.stack.count())

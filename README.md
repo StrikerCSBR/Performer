@@ -1,25 +1,45 @@
 # StrikerCSBR - Performer
 
-Otimizador de sistema para Windows, com interface gráfica, que você abre quando precisa.
-*A Windows system optimizer with a friendly GUI that you open whenever you need it.*
+Otimizador de sistema para Windows 10/11, com interface gráfica, que você abre quando precisa.
+*A Windows 10/11 system optimizer with a friendly GUI that you open whenever you need it.*
 
-> 🚧 Em desenvolvimento / Work in progress
+**O Performer lê tudo livremente, mas nunca altera nada sem mostrar o que vai fazer e pedir sua confirmação.**
 
-## Recursos planejados / Planned features
+## Instalação
 
-- **Programas instalados:** lista completa com busca e desinstalação pelo desinstalador oficial
-- **Modos de desempenho:** Gamer, Programação e Edição de vídeo, com os programas escolhidos por você e botão "Voltar ao normal"
-- **Saúde do sistema:** SFC, DISM, CHKDSK (leitura), saúde do disco (SMART) e ponto de restauração antes de qualquer reparo
-- **Hardware e drivers:** inventário completo e aviso de drivers desatualizados
-- **Inicialização, monitor ao vivo e limpeza de temporários**
-- **Tema claro/escuro** e **português/inglês**
-- **Instalador único** com atualização automática
+1. Baixe o `Performer-Setup-x.y.z.exe` mais recente em **[Releases](https://github.com/StrikerCSBR/Performer/releases)**.
+2. Execute. Não precisa de administrador nem de Python instalado — funciona em um Windows recém-formatado.
+3. Na primeira vez, o Windows pode mostrar **“O Windows protegeu o computador”** (o programa não tem assinatura digital paga). Clique em **Mais informações → Executar assim mesmo**.
 
-## Princípio / Principle
+O Performer verifica sozinho se há uma versão nova ao abrir e atualiza com um clique (dá para desligar em Configurações).
 
-O Performer lê tudo livremente, mas **nunca altera nada sem mostrar o que vai fazer e pedir sua confirmação**.
-*Performer reads freely but **never changes anything without showing what it will do and asking for confirmation**.*
+## O que ele faz
 
-## Tecnologia / Stack
+| Aba | Recursos |
+|---|---|
+| **Programas** | Lista completa (tradicionais e Microsoft Store), tamanho real, busca, recomendação (*Pode remover / Remova se não usa / Manter*) e desinstalação pelo desinstalador oficial |
+| **Modos** | Modo Normal de fábrica + modos criados por você (Gamer, Design...): programas priorizados quando abertos, programas fechados ao ativar, plano de energia, notificações, indexação — e **Voltar ao normal** |
+| **Saúde do sistema** | Desligamentos inesperados, telas azuis, erros de hardware, saúde dos discos, espaço livre; reparos oficiais (ponto de restauração, DISM, SFC, CHKDSK) com andamento |
+| **Hardware e drivers** | Inventário completo, drivers com erro ou antigos, versão mais recente do driver NVIDIA e busca no Windows Update (sem instalar nada) |
+| **Inicialização** | O que abre com o Windows, com ativar/desativar reversível (o mesmo mecanismo do Gerenciador de Tarefas) |
+| **Monitor** | CPU, GPU, memória, discos, rede e temperaturas em tempo real; programas que mais consomem |
+| **Limpeza** | Temporários, relatórios de erro, caches (Windows Update, navegadores, shaders), miniaturas e Lixeira — você escolhe o que apagar |
+| **Configurações** | Tema claro/escuro/igual ao Windows, português/inglês, atualizações |
 
-Python + PySide6, empacotado com instalador para Windows 10/11.
+Ações que exigem administrador (reparos, itens do sistema) pedem a permissão do Windows só quando você as usa.
+
+## Desenvolvimento
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m performer                 # abre o programa
+.venv\Scripts\python -m performer --selftest r.json   # testa todas as leituras (nada é alterado)
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1   # gera dist\Performer-Setup-x.y.z.exe
+```
+
+O instalador é gerado com PyInstaller + [Inno Setup 6](https://jrsoftware.org/isinfo.php). Para publicar uma
+atualização: aumente `__version__` em `performer/__init__.py`, gere o instalador e crie uma *release* `vX.Y.Z`
+anexando o `Performer-Setup-X.Y.Z.exe`.
+
+Tecnologia: Python, PySide6 (Qt), psutil.

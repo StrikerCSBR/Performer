@@ -61,6 +61,10 @@ def stylesheet(c: dict) -> str:
     #nav::item:selected {{ background: {c['surface_hover']}; color: {c['text']};
                            border-left: 3px solid {c['accent']}; }}
 
+    #updateBar {{ background: {c['surface']}; border-bottom: 2px solid {c['accent']}; }}
+    #updateBar QLabel {{ background: transparent; font-weight: 600; }}
+    #bigValue {{ font-size: 20pt; font-weight: 700; background: transparent; }}
+    QLabel#banner {{ padding: 10px 14px; }}
     #pageTitle {{ font-size: 18pt; font-weight: 700; }}
     #muted {{ color: {c['muted']}; }}
     #badgeAdmin {{ color: {c['ok']}; font-weight: 600; }}

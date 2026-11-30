@@ -9,7 +9,7 @@ from performer import APP_NAME
 from performer.core import admin
 from performer.core import cleanup as cl
 from performer.core.i18n import tr
-from performer.core.tasks import run_async
+from performer.core.tasks import run_async, track
 from performer.ui import theme
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import human_size
@@ -221,7 +221,7 @@ class CleanupPage(BasePage):
         self.worker.category_started.connect(lambda c: self.status.setText(tr("clean.running", item=tr(f"clean.{c}"))))
         self.worker.category_done.connect(self._category_done)
         self.worker.finished.connect(self._finished)
-        self.worker.start()
+        track(self.worker).start()
 
     def _category_done(self, cid, freed, skipped):
         self.freed_total += freed

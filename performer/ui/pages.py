@@ -1,7 +1,8 @@
 """Páginas do programa. Cada aba real substitui seu PlaceholderPage na etapa correspondente."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QFrame, QLabel, QProgressBar, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
+    QWidget,
 )
 
 from performer import APP_NAME, __version__
@@ -74,6 +75,7 @@ class PlaceholderPage(BasePage):
 class SettingsPage(BasePage):
     theme_changed = Signal(str)
     language_changed = Signal(str)
+    check_updates = Signal()
 
     def __init__(self, settings):
         super().__init__("settings")
@@ -98,6 +100,23 @@ class SettingsPage(BasePage):
         self.body.addWidget(frame)
         self.body.addSpacing(12)
 
+        upd, ulay = card()
+        self.upd_title = QLabel(objectName="cardTitle")
+        self.auto_update = QCheckBox()
+        self.auto_update.setChecked(settings.auto_update)
+        self.auto_update.toggled.connect(lambda on: setattr(self.settings, "auto_update", on))
+        self.upd_status = QLabel(objectName="muted", wordWrap=True)
+        self.upd_btn = QPushButton()
+        self.upd_btn.clicked.connect(self.check_updates.emit)
+        row = QHBoxLayout()
+        row.addWidget(self.upd_status, 1)
+        row.addWidget(self.upd_btn)
+        ulay.addWidget(self.upd_title)
+        ulay.addWidget(self.auto_update)
+        ulay.addLayout(row)
+        self.body.addWidget(upd)
+        self.body.addSpacing(12)
+
         about, alay = card()
         self.about_title = QLabel(objectName="cardTitle")
         self.version = QLabel(objectName="muted")
@@ -113,7 +132,18 @@ class SettingsPage(BasePage):
             lambda: self.language_changed.emit(self.lang_combo.currentData()))
         self._retranslate()
 
+    def set_update_status(self, key: str, **kwargs):
+        # Guarda a chave (não o texto) para traduzir de novo se o idioma mudar
+        self._upd_status = (key, kwargs)
+        self.upd_status.setText(tr(key, **kwargs))
+
     def retranslate(self):
+        self.upd_title.setText(tr("upd.title"))
+        self.auto_update.setText(tr("upd.auto"))
+        self.upd_btn.setText(tr("upd.check"))
+        if getattr(self, "_upd_status", None):
+            key, kwargs = self._upd_status
+            self.upd_status.setText(tr(key, **kwargs))
         self.appearance.setText(tr("set.appearance"))
         self.theme_label.setText(tr("set.theme"))
         self.lang_label.setText(tr("set.language"))

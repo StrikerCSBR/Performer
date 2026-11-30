@@ -10,7 +10,7 @@ from performer import APP_NAME
 from performer.core import admin
 from performer.core import health as hl
 from performer.core.i18n import STRINGS, i18n, tr
-from performer.core.tasks import run_async
+from performer.core.tasks import run_async, track
 from performer.ui import theme
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import human_size
@@ -263,7 +263,7 @@ class HealthPage(BasePage):
         self.worker.percent.connect(lambda p: self.progress.setValue(int(p)))
         self.worker.step_done.connect(self._step_done)
         self.worker.finished.connect(self._all_done)
-        self.worker.start()
+        track(self.worker).start()
         self._update_admin()
 
     def _step_started(self, step):

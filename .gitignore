@@ -9,3 +9,4 @@ dist/
 .idea/
 .vscode/
 *.log
+packaging/version_info.txt

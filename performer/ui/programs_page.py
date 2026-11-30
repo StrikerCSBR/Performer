@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from performer import APP_NAME
 from performer.core import programs as prog
 from performer.core.i18n import i18n, tr
-from performer.core.tasks import run_async
+from performer.core.tasks import run_async, track
 from performer.core.winapi import Cancelled
 from performer.ui import theme
 from performer.ui.pages import BasePage
@@ -300,7 +300,7 @@ class ProgramsPage(BasePage):
         worker.finished.connect(lambda: self.busy(False))
         self.size_worker = worker
         self.busy(True)
-        worker.start()
+        track(worker).start()
         self._update_status()
 
     def _load_failed(self, exc):
