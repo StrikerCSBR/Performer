@@ -17,7 +17,7 @@ O Performer verifica sozinho se há uma versão nova ao abrir e atualiza com um 
 
 | Aba | Recursos |
 |---|---|
-| **Programas** | Lista completa (tradicionais e Microsoft Store), tamanho real, busca, recomendação (*Pode remover / Remova se não usa / Manter*) e desinstalação pelo desinstalador oficial |
+| **Programas** | Lista completa (tradicionais e Microsoft Store), tamanho real, busca, recomendação (*Pode remover / Remova se não usa / Manter*), desinstalação de **vários de uma vez** (modo rápido opcional) e **busca de restos** (pastas, atalhos e registro — pastas vão para a Lixeira e o registro ganha backup) |
 | **Modos** | Modo Normal de fábrica + modos criados por você (Gamer, Design...): programas priorizados quando abertos, programas fechados ao ativar, plano de energia, notificações, indexação — e **Voltar ao normal** |
 | **Saúde do sistema** | Desligamentos inesperados, telas azuis, erros de hardware, saúde dos discos, espaço livre; reparos oficiais (ponto de restauração, DISM, SFC, CHKDSK) com andamento |
 | **Hardware e drivers** | Inventário completo, drivers com erro ou antigos, versão mais recente do driver NVIDIA e busca no Windows Update (sem instalar nada) |

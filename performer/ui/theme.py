@@ -113,10 +113,17 @@ def stylesheet(c: dict) -> str:
     QListWidget::item {{ padding: 5px 6px; border-radius: 4px; }}
     QListWidget::item:hover {{ background: {c['surface_hover']}; }}
     QCheckBox {{ spacing: 8px; background: transparent; }}
-    QCheckBox::indicator, QListWidget::indicator {{ width: 16px; height: 16px; border-radius: 4px;
-                                                    border: 1px solid {c['muted']}; background: {c['bg']}; }}
-    QCheckBox::indicator:checked, QListWidget::indicator:checked {{ background: {c['accent']};
-                                                                    border-color: {c['accent']}; }}
+    QCheckBox::indicator, QListWidget::indicator, QTableView::indicator, QTreeWidget::indicator {{
+        width: 16px; height: 16px; border-radius: 4px; border: 1px solid {c['muted']}; background: {c['bg']}; }}
+    QCheckBox::indicator:checked, QListWidget::indicator:checked, QTableView::indicator:checked,
+    QTreeWidget::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']}; }}
+    QTreeWidget::indicator:indeterminate {{ background: {c['surface_hover']}; border-color: {c['accent']}; }}
+    QTreeWidget::indicator:disabled {{ background: {c['surface']}; border: 1px dashed {c['border']}; }}
+    QTreeWidget {{ background: {c['surface']}; alternate-background-color: {c['bg']};
+                   border: 1px solid {c['border']}; border-radius: 8px; }}
+    QTreeWidget::item {{ padding: 3px 4px; }}
+    QTreeWidget::item:disabled {{ color: {c['muted']}; }}
+    QPlainTextEdit {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 6px; }}
     QProgressBar#busyBar {{ background: {c['surface']}; border: none; border-radius: 2px; }}
     QProgressBar#busyBar::chunk {{ background: {c['accent']}; border-radius: 2px; }}
     QCheckBox::indicator:disabled, QCheckBox::indicator:checked:disabled {{ background: {c['surface']};

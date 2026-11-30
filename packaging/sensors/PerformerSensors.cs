@@ -14,7 +14,16 @@ class PerformerSensors
 
     static string Esc(string s)
     {
-        return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
+        // Só ASCII na saída (independe da página de código do console) e sem caracteres de controle,
+        // que alguns nomes de peças trazem (ex.: memória RAM lida pelo SPD).
+        StringBuilder sb = new StringBuilder();
+        foreach (char c in (s ?? "").Trim('\0', ' ', 'ÿ'))
+        {
+            if (c == '\\' || c == '"') sb.Append('\\').Append(c);
+            else if (c < 0x20 || c > 0x7E) sb.AppendFormat("\\u{0:x4}", (int)c);
+            else sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     static void Main(string[] args)
@@ -67,7 +76,7 @@ class PerformerSensors
         foreach (ISensor s in hw.Sensors)
         {
             if (s.SensorType != SensorType.Temperature && s.SensorType != SensorType.Fan) continue;
-            if (!s.Value.HasValue || float.IsNaN(s.Value.Value)) continue;
+            if (!s.Value.HasValue || float.IsNaN(s.Value.Value) || float.IsInfinity(s.Value.Value)) continue;
             if (!first) sb.Append(",");
             first = false;
             sb.AppendFormat(inv,

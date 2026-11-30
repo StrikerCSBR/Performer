@@ -2,9 +2,12 @@
 import json
 import os
 import re
+import time
 import winreg
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+
+import psutil
 
 from performer.core import winapi
 from performer.core.recommendations import KEEP, Advice, advise
@@ -38,6 +41,7 @@ class Program:
     location: str = ""
     icon: str = ""
     uninstall_cmd: str = ""
+    quiet_cmd: str = ""  # QuietUninstallString: desinstalação sem perguntas informada pelo próprio programa
     package: str = ""  # PackageFullName dos apps da Store
     ident: str = ""  # nome técnico do pacote da Store (ex.: Microsoft.BingNews)
     extra: dict = field(default_factory=dict)
@@ -49,6 +53,25 @@ class Program:
     @property
     def can_uninstall(self) -> bool:
         return bool(self.uninstall_cmd or self.package)
+
+    @property
+    def broken(self) -> bool:
+        """O desinstalador registrado não existe mais (programa apagado à mão, instalação quebrada)."""
+        if self.kind != "desktop" or not self.uninstall_cmd:
+            return False
+        exe, _ = winapi.split_command(self.uninstall_cmd)
+        if not os.path.isabs(exe) or os.path.basename(exe).lower() == "msiexec.exe":
+            return False
+        return not os.path.exists(exe)
+
+    @property
+    def can_quick(self) -> bool:
+        return quick_command(self) is not None
+
+    @property
+    def reg_key(self) -> tuple | None:
+        """(hive, visão 32/64, caminho) da entrada deste programa em Programas e Recursos."""
+        return self.extra.get("reg")
 
     @property
     def restarts_pc(self) -> bool:
@@ -99,6 +122,7 @@ def _read_desktop() -> list[Program]:
                 except OSError:
                     continue
                 if prog:
+                    prog.extra["reg"] = (hive, view, UNINSTALL + "\\" + sub)
                     found.append(prog)
     return found
 
@@ -126,6 +150,7 @@ def _program_from_key(key, scope) -> Program | None:
         location=str(_value(key, "InstallLocation") or "").strip().strip('"'),
         icon=os.path.expandvars(icon),
         uninstall_cmd=str(_value(key, "UninstallString") or "").strip(),
+        quiet_cmd=str(_value(key, "QuietUninstallString") or "").strip(),
     )
 
 
@@ -232,16 +257,44 @@ def folder_size(path: str, cancelled=lambda: False) -> int:
 
 # ---------------------------------------------------------------- desinstalação
 
-def uninstall_preview(p: Program) -> str:
+INNO = re.compile(r"(?i)^unins\d{3}\.exe$")
+
+
+def quick_command(p: Program) -> tuple[str, str] | None:
+    """Desinstalação sem as perguntas do desinstalador, só quando o próprio programa oferece isso:
+    QuietUninstallString, pacotes MSI (barra de progresso, sem perguntas) e instaladores Inno Setup."""
+    if p.kind != "desktop":
+        return None
+    if p.quiet_cmd:
+        exe, args = winapi.split_command(p.quiet_cmd)
+        return exe, winapi.msi_to_uninstall(exe, args)
+    if not p.uninstall_cmd:
+        return None
+    exe, args = winapi.split_command(p.uninstall_cmd)
+    name = os.path.basename(exe).lower()
+    if name in ("msiexec.exe", "msiexec") and re.search(r"(?i)/[IX]\s*\{", args):
+        return exe, winapi.msi_to_uninstall(exe, args) + " /passive /norestart"
+    if INNO.match(name):
+        return exe, (args + " /SILENT /SUPPRESSMSGBOXES /NORESTART").strip()
+    return None
+
+
+def _command(p: Program, quick: bool) -> tuple[str, str]:
+    if quick and (cmd := quick_command(p)):
+        return cmd
+    exe, args = winapi.split_command(p.uninstall_cmd)
+    return exe, winapi.msi_to_uninstall(exe, args)
+
+
+def uninstall_preview(p: Program, quick: bool = False) -> str:
     """Comando exato que será executado, para mostrar ao usuário antes de confirmar."""
     if p.kind == "store":
         return f"Remove-AppxPackage -Package {p.package}"
-    exe, args = winapi.split_command(p.uninstall_cmd)
-    args = winapi.msi_to_uninstall(exe, args)
+    exe, args = _command(p, quick)
     return f'"{exe}" {args}'.strip()
 
 
-def uninstall(p: Program) -> int | None:
+def uninstall(p: Program, quick: bool = False, cancelled=None) -> int | None:
     """Abre o desinstalador oficial e espera ele fechar. Levanta winapi.Cancelled se o UAC for recusado."""
     if p.kind == "store":
         safe = p.package.replace("'", "''")
@@ -249,8 +302,64 @@ def uninstall(p: Program) -> int | None:
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip() or "Remove-AppxPackage falhou")
         return 0
-    exe, args = winapi.split_command(p.uninstall_cmd)
-    return winapi.shell_run(exe, winapi.msi_to_uninstall(exe, args))
+    exe, args = _command(p, quick)
+    return winapi.shell_run(exe, args, cancelled=cancelled)
+
+
+def entry_exists(p: Program) -> bool:
+    """O programa ainda aparece em Programas e Recursos? (leitura direta da chave: instantâneo)"""
+    if p.kind == "store":
+        safe = p.ident.replace("'", "''")
+        out = winapi.powershell(f"@(Get-AppxPackage -Name '{safe}').Count", timeout=60).stdout.strip()
+        return out not in ("", "0")
+    if not p.reg_key:
+        return still_installed(p)
+    hive, view, path = p.reg_key
+    try:
+        winreg.CloseKey(winreg.OpenKey(hive, path, 0, winreg.KEY_READ | view))
+        return True
+    except OSError:
+        return False
+
+
+# Muitos desinstaladores (Inno Setup, NSIS...) se copiam para a pasta temporária e fecham o original
+# na hora: o trabalho de verdade continua nessa cópia. Estes nomes indicam que ainda há um rodando.
+_HELPER_NAME = re.compile(r"(?i)unins|uninst|^_iu|^au_|^un_a|^un_\w\.|setup|remov")
+
+
+def _uninstaller_running(since: float) -> bool:
+    temp = os.path.normcase(os.environ.get("TEMP", "")) or None
+    me = os.getpid()
+    for proc in psutil.process_iter(["pid", "name", "create_time", "exe"]):
+        info = proc.info
+        if info["pid"] == me or (info["create_time"] or 0) < since - 2:
+            continue
+        name = info["name"] or ""
+        if name.lower() == "msiexec.exe":
+            continue  # o serviço do Windows Installer fica aberto minutos depois; o msiexec /x já foi esperado
+        exe = os.path.normcase(info["exe"] or "")
+        if _HELPER_NAME.search(name) or (temp and exe.startswith(temp)):
+            return True
+    return False
+
+
+def wait_removed(p: Program, since: float, cancelled=lambda: False, timeout: float = 3600) -> bool | None:
+    """Depois que o desinstalador fecha: espera as cópias temporárias dele terminarem.
+    True = removido, False = continua instalado (cancelado/falhou), None = a pessoa parou de esperar."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cancelled():
+            return None
+        if not entry_exists(p):
+            return True
+        if not _uninstaller_running(since):
+            for _ in range(3):  # alguns apagam a entrada logo depois de fechar
+                time.sleep(1)
+                if not entry_exists(p):
+                    return True
+            return False
+        time.sleep(1)
+    return False
 
 
 def still_installed(p: Program) -> bool:

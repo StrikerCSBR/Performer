@@ -45,6 +45,21 @@ def install_pawnio() -> int | None:
     return winapi.shell_run(str(setup), "-install -silent", verb="runas")
 
 
+_bad_saved = False
+
+
+def _remember_bad_line(line: str):
+    """Guarda (uma vez) uma leitura que não deu para entender, para diagnóstico."""
+    global _bad_saved
+    if _bad_saved:
+        return
+    _bad_saved = True
+    try:
+        Path(os.environ.get("TEMP", "."), "performer-sensors-bad.txt").write_text(line, encoding="utf-8")
+    except OSError:
+        pass
+
+
 class SensorReader:
     """Mantém o PerformerSensors.exe rodando e guarda a leitura mais recente."""
 
@@ -68,8 +83,10 @@ class SensorReader:
             line = line.strip()
             if line.startswith("["):
                 try:
-                    self.latest = json.loads(line)
+                    # strict=False: nomes de peças (ex.: memória RAM) às vezes trazem caracteres de controle
+                    self.latest = json.loads(line, strict=False)
                 except ValueError:
+                    _remember_bad_line(line)
                     continue
 
     def stop(self):

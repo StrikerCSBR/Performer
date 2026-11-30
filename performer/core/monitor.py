@@ -93,7 +93,8 @@ class Sampler:
         self._disk_cache = (now, temps)
         return temps
 
-    def top_processes(self, n=8) -> list[dict]:
+    def top_processes(self, n=8) -> list[dict] | None:
+        priming = not self._procs  # a 1ª leitura só zera os contadores: não mostra uma tabela toda em 0%
         alive = {}
         for p in psutil.process_iter(["name", "memory_info"]):
             proc = self._procs.get(p.pid, p)
@@ -104,6 +105,8 @@ class Sampler:
                 except psutil.Error:
                     pass
         self._procs = alive
+        if priming:
+            return None
         rows = []
         for pid, proc in alive.items():
             if pid in (0, 4):

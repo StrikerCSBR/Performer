@@ -24,9 +24,11 @@ class Cancelled(Exception):
     """O usuário recusou a janela de permissão do Windows."""
 
 
-def shell_run(file: str, params: str = "", verb: str = "open", wait: bool = True) -> int | None:
+def shell_run(file: str, params: str = "", verb: str = "open", wait: bool = True,
+              cancelled=None) -> int | None:
     """Executa como se fosse aberto pelo Explorer: o Windows pede UAC sozinho quando o
-    programa exige administrador. Com wait=True, espera terminar e devolve o código de saída."""
+    programa exige administrador. Com wait=True, espera terminar e devolve o código de saída.
+    cancelled(): se devolver True, para de esperar (o programa continua rodando) e devolve None."""
     info = _ShellExecuteInfo()
     info.cbSize = ctypes.sizeof(info)
     info.fMask = 0x40  # SEE_MASK_NOCLOSEPROCESS
@@ -44,7 +46,12 @@ def shell_run(file: str, params: str = "", verb: str = "open", wait: bool = True
     try:
         if not wait:
             return None
-        kernel32.WaitForSingleObject(info.hProcess, 0xFFFFFFFF)
+        if cancelled is None:
+            kernel32.WaitForSingleObject(info.hProcess, 0xFFFFFFFF)
+        else:
+            while kernel32.WaitForSingleObject(info.hProcess, 300) == 0x102:  # WAIT_TIMEOUT
+                if cancelled():
+                    return None
         code = wintypes.DWORD()
         kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(code))
         return code.value

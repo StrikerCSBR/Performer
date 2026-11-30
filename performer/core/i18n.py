@@ -117,6 +117,115 @@ STRINGS = {
     "prog.waiting": ("Aguardando o desinstalador de {name}…", "Waiting for {name}'s uninstaller…"),
     "prog.waiting.hint": ("A janela do desinstalador pode estar atrás do Performer — você pode continuar usando a lista.",
                           "The uninstaller window may be behind Performer — you can keep using the list."),
+    # Desinstalação em lote e restos (estilo Revo Uninstaller)
+    "prog.broken.tip": ("O desinstalador deste programa não existe mais. O Performer pode remover a entrada "
+                        "e os restos dele.",
+                        "This program's uninstaller no longer exists. Performer can remove the entry and "
+                        "its leftovers."),
+    "prog.mark_visible": ("Marcar os da lista", "Check listed"),
+    "prog.mark_visible.tip": ("Marca todos os programas mostrados agora (use a busca ou o filtro antes, ex.: "
+                              "“Podem sair”).",
+                              "Checks every program shown right now (use search or the filter first, e.g. "
+                              "“Can go”)."),
+    "prog.clear_marks": ("Desmarcar todos", "Uncheck all"),
+    "prog.mark": ("Marcar para desinstalar", "Check to uninstall"),
+    "prog.unmark": ("Desmarcar", "Uncheck"),
+    "prog.marked": ("{n} marcados ({size})", "{n} checked ({size})"),
+    "prog.batch.title": ("Desinstalar {n} programa(s)", "Uninstall {n} program(s)"),
+    "prog.batch.head": ("Estes {n} programa(s) serão desinstalados, um de cada vez:",
+                        "These {n} program(s) will be uninstalled, one at a time:"),
+    "prog.batch.flag.broken": ("desinstalador sumiu: só limpar", "uninstaller missing: clean only"),
+    "prog.batch.flag.quick": ("rápido", "quick"),
+    "prog.batch.flag.restarts": ("pode reiniciar o PC", "may restart the PC"),
+    "prog.batch.flag.sensitive": ("recomendado manter", "recommended to keep"),
+    "prog.batch.sensitive": ("Há programas marcados como “Manter”: drivers ou peças usadas pelo Windows ou por "
+                             "outros programas. Confira antes de continuar.",
+                             "Some programs are marked “Keep”: drivers or parts used by Windows or other "
+                             "programs. Double-check before continuing."),
+    "prog.batch.restarts": ("Os que podem reiniciar o PC ficam para o final da fila. Salve seus trabalhos.",
+                            "Those that may restart the PC go last in the queue. Save your work."),
+    "prog.batch.quick": ("Modo rápido: desinstalar sem as perguntas do desinstalador, quando o programa permitir",
+                         "Quick mode: uninstall without the uninstaller's questions, when the program allows it"),
+    "prog.batch.quick.tip": ("Usa a desinstalação silenciosa oficial do próprio programa (MSI, Inno Setup ou a que "
+                             "ele registra no Windows). Os demais abrem o desinstalador normal.",
+                             "Uses the program's own official silent uninstall (MSI, Inno Setup or the one it "
+                             "registers with Windows). The others open the normal uninstaller."),
+    "prog.batch.quick.note": ("{n} de {total} aceitam o modo rápido (⚡). Os outros abrem o desinstalador "
+                              "deles — responda às perguntas e a fila segue sozinha.",
+                              "{n} of {total} support quick mode (⚡). The others open their own uninstaller — "
+                              "answer its questions and the queue continues by itself."),
+    "prog.batch.scan": ("Procurar restos ao terminar (pastas, atalhos e registro)",
+                        "Look for leftovers when done (folders, shortcuts and registry)"),
+    "prog.batch.scan.note": ("Você escolhe o que sai. Pastas vão para a Lixeira e o registro é salvo em backup "
+                             "antes de remover. Nada que outro programa use aparece na lista.",
+                             "You choose what goes. Folders go to the Recycle Bin and the registry is backed up "
+                             "before removal. Nothing another program uses is listed."),
+    "prog.batch.admin": ("Recomendado: abrir como administrador. Assim o Windows pede permissão uma vez só (e "
+                         "não a cada programa) e os restos do sistema também podem ser removidos.",
+                         "Recommended: run as administrator. Windows then asks for permission only once (not "
+                         "for each program) and system leftovers can be removed too."),
+    "prog.batch.cmds": ("Ver comandos", "Show commands"),
+    "prog.batch.go": ("Desinstalar {n}", "Uninstall {n}"),
+    "prog.batch.cmd.broken": ("(desinstalador não encontrado — só a busca por restos)",
+                              "(uninstaller not found — leftover search only)"),
+    "prog.batch.skip": ("Pular este", "Skip this one"),
+    "prog.batch.skip.tip": ("Para de esperar por este desinstalador e passa para o próximo. A janela dele não "
+                            "é fechada.",
+                            "Stops waiting for this uninstaller and moves to the next. Its window is not closed."),
+    "prog.batch.stop": ("Parar depois deste", "Stop after this one"),
+    "prog.batch.stop.tip": ("Termina o atual e não começa os próximos.",
+                            "Finishes the current one and does not start the next."),
+    "prog.batch.now": ("Desinstalando {i} de {n}: {name}…", "Uninstalling {i} of {n}: {name}…"),
+    "prog.batch.now.broken": ("{i} de {n}: {name} — desinstalador não existe, só os restos serão procurados",
+                              "{i} of {n}: {name} — uninstaller missing, only leftovers will be searched"),
+    "prog.batch.stopping": ("vai parar depois deste", "will stop after this one"),
+    "prog.result.title": ("Resultado da desinstalação", "Uninstall result"),
+    "prog.result.removed": ("desinstalado", "uninstalled"),
+    "prog.result.kept": ("continua instalado (o desinstalador foi cancelado ou não terminou)",
+                         "still installed (the uninstaller was cancelled or did not finish)"),
+    "prog.result.skipped": ("pulado (o desinstalador pode continuar aberto)", "skipped (its uninstaller may still be open)"),
+    "prog.result.uac": ("a permissão do Windows foi recusada", "Windows permission was declined"),
+    "prog.result.error": ("erro: {e}", "error: {e}"),
+    "prog.result.broken": ("desinstalador não existia; restos verificados",
+                           "uninstaller was missing; leftovers checked"),
+    "prog.result.notrun": ("não iniciado (fila parada)", "not started (queue stopped)"),
+    "prog.left.title": ("Restos encontrados", "Leftovers found"),
+    "prog.left.head": ("{n} resto(s) encontrado(s) dos programas removidos",
+                       "{n} leftover(s) found from the removed programs"),
+    "prog.left.note": ("Marcados = certamente do programa removido. Desmarcados (“provável”) = nome parecido: "
+                       "confira antes. Pastas e atalhos vão para a Lixeira; chaves de registro são salvas em "
+                       "um arquivo .reg antes de sair.",
+                       "Checked = certainly from the removed program. Unchecked (“likely”) = similar name: "
+                       "check first. Folders and shortcuts go to the Recycle Bin; registry keys are saved to a "
+                       ".reg file before removal."),
+    "prog.left.col.item": ("Item", "Item"),
+    "prog.left.col.kind": ("Tipo", "Type"),
+    "prog.left.col.size": ("Tamanho", "Size"),
+    "prog.left.kind.folder": ("Pasta", "Folder"),
+    "prog.left.kind.shortcut": ("Atalho", "Shortcut"),
+    "prog.left.kind.registry": ("Registro", "Registry"),
+    "prog.left.maybe": ("provável", "likely"),
+    "prog.left.in_use": ("em uso agora", "in use now"),
+    "prog.left.need_admin": ("precisa de administrador", "needs administrator"),
+    "prog.left.admin_hint": ("Os itens bloqueados ficam em pastas do sistema e só saem com o Performer aberto "
+                             "como administrador. Da próxima vez, abra como administrador antes de desinstalar.",
+                             "Blocked items live in system folders and can only be removed with Performer running "
+                             "as administrator. Next time, run as administrator before uninstalling."),
+    "prog.left.none": ("Desmarcar tudo", "Uncheck all"),
+    "prog.left.keep": ("Manter tudo", "Keep everything"),
+    "prog.left.total": ("{n} selecionado(s) · {size}", "{n} selected · {size}"),
+    "prog.left.remove": ("Remover {n} selecionado(s)", "Remove {n} selected"),
+    "prog.left.scanning": ("Procurando restos dos programas removidos…", "Looking for leftovers of removed programs…"),
+    "prog.left.error": ("Não foi possível procurar os restos: {e}", "Could not search for leftovers: {e}"),
+    "prog.left.none_found": ("Nenhum resto encontrado — os desinstaladores limparam tudo.",
+                             "No leftovers found — the uninstallers cleaned everything."),
+    "prog.left.kept": ("{n} resto(s) mantido(s), nada foi removido.", "{n} leftover(s) kept, nothing removed."),
+    "prog.left.removed": ("Restos: {n} item(ns) removido(s), {size} liberados.",
+                          "Leftovers: {n} item(s) removed, {size} freed."),
+    "prog.left.recycle": ("Pastas e atalhos estão na Lixeira, caso precise restaurar.",
+                          "Folders and shortcuts are in the Recycle Bin if you need to restore them."),
+    "prog.left.backup": ("Backup do registro (dê dois cliques no .reg para restaurar): {path}",
+                         "Registry backup (double-click the .reg to restore): {path}"),
     "prog.stop_wait": ("Parar de esperar", "Stop waiting"),
     "prog.stop_wait.tip": ("Use se o desinstalador já fechou e o Performer continua esperando. "
                            "O desinstalador não é interrompido.",
