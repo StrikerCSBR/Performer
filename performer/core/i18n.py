@@ -245,6 +245,133 @@ STRINGS = {
     ),
     "prog.failed": ("Não foi possível desinstalar “{name}”:\n{e}", "Could not uninstall “{name}”:\n{e}"),
     "common.cancel": ("Cancelar", "Cancel"),
+    "common.close": ("Fechar", "Close"),
+    # Discos (SMART e teste de superfície)
+    "disk.title": ("Discos", "Disks"),
+    "disk.desc": ('Saúde de cada disco pelo SMART (como o CrystalDiskInfo) e testes de leitura e escrita (como o HDDScan). Os testes nunca apagam nada: a leitura só lê, e a escrita usa um arquivo temporário que some no fim.', "Each disk's health from SMART (like CrystalDiskInfo) and read and write tests (like HDDScan). The tests never erase anything: reading only reads, and writing uses a temporary file that is deleted at the end."),
+    "disk.refresh": ("Ler de novo", "Read again"),
+    "disk.reading": ("Lendo os dados SMART dos discos…", "Reading the disks' SMART data…"),
+    "disk.need_admin": ("O Windows só entrega os dados SMART e permite o teste de superfície com o Performer aberto "
+                        "como administrador.",
+                        "Windows only provides SMART data and allows the surface test with Performer running as "
+                        "administrator."),
+    "disk.none": ("Nenhum disco com dados SMART foi encontrado ({e}).", "No disk with SMART data was found ({e})."),
+    "disk.status.good": ("Bom", "Good"),
+    "disk.status.caution": ("Atenção", "Caution"),
+    "disk.status.bad": ("Ruim", "Bad"),
+    "disk.status.unknown": ("Sem SMART", "No SMART"),
+    "disk.kind.nvme": ("SSD NVMe", "NVMe SSD"),
+    "disk.kind.ssd": ("SSD SATA", "SATA SSD"),
+    "disk.kind.hdd": ("HD", "HDD"),
+    "disk.number": ("disco {n}", "disk {n}"),
+    "disk.temp": ("Temperatura", "Temperature"),
+    "disk.life": ("Vida útil", "Health"),
+    "disk.poh": ("Ligado por", "Powered on"),
+    "disk.cycles": ("Vezes ligado", "Power cycles"),
+    "disk.written": ("Total gravado", "Total written"),
+    "disk.fw": ("firmware", "firmware"),
+    "disk.hours.years": ("{h} h (~{y} anos)", "{h} h (~{y} years)"),
+    "disk.hours.days": ("{h} h (~{d} dias)", "{h} h (~{d} days)"),
+    "disk.all_ok": ("Nenhum sinal de problema.", "No signs of trouble."),
+    "disk.smart": ("Detalhes SMART", "SMART details"),
+    "disk.surface": ('Testes de leitura e escrita', 'Read and write tests'),
+    "disk.note.nvme_critical": ("O próprio disco está emitindo um alerta crítico. Faça backup já.",
+                                "The drive itself is raising a critical warning. Back up now."),
+    "disk.note.spare": ("Reserva de blocos abaixo do mínimo ({v}%). Faça backup e planeje a troca.",
+                        "Spare blocks below the minimum ({v}%). Back up and plan a replacement."),
+    "disk.note.media": ("{v} erro(s) de integridade de dados registrados pelo disco. Mantenha backup em dia.",
+                        "{v} data integrity error(s) logged by the drive. Keep backups current."),
+    "disk.note.unsafe": ("{v} desligamentos sem aviso (queda de energia ou PC desligado no botão). Não é defeito do "
+                         "disco, mas um nobreak/estabilizador ajuda a evitar.",
+                         "{v} unsafe shutdowns (power loss or forced power-off). Not a drive defect, but a UPS helps."),
+    "disk.note.threshold": ("Atributo “{name}” ({id}) abaixo do limite do fabricante. Faça backup e troque o disco.",
+                            "Attribute “{name}” ({id}) below the manufacturer threshold. Back up and replace the drive."),
+    "disk.note.realloc": ("{v} setor(es) realocado(s): o disco já substituiu áreas defeituosas. Acompanhe e mantenha "
+                          "backup.",
+                          "{v} reallocated sector(s): the drive has replaced bad areas. Monitor it and keep backups."),
+    "disk.note.pending": ("{v} setor(es) aguardando realocação (instáveis). Faça backup e rode o teste de superfície.",
+                          "{v} pending sector(s) (unstable). Back up and run the surface test."),
+    "disk.note.uncorrectable": ("{v} setor(es) ilegíveis. Faça backup e planeje a troca.",
+                                "{v} unreadable sector(s). Back up and plan a replacement."),
+    "disk.note.crc": ("{v} erros de comunicação (UltraDMA CRC). Normalmente é o cabo SATA ou o encaixe, não o disco: "
+                      "se o número continuar subindo, troque o cabo.",
+                      "{v} communication errors (UltraDMA CRC). Usually the SATA cable or connector, not the drive: "
+                      "if it keeps rising, replace the cable."),
+    "disk.note.life": ("Vida útil em {v}%: o SSD está chegando ao fim. Faça backup e planeje a troca.",
+                       "Health at {v}%: the SSD is nearing end of life. Back up and plan a replacement."),
+    "disk.note.hot": ("Temperatura alta ({v} °C, limite {limit} °C). Melhore a ventilação ou use um dissipador.",
+                      "High temperature ({v} °C, limit {limit} °C). Improve airflow or add a heatsink."),
+    "disk.smart.ata_hint": ("Atual/Pior/Limite: valores normalizados (maior é melhor; abaixo do limite = falha). "
+                            "Bruto: contagem real. Vermelho = abaixo do limite; laranja = setores com problema.",
+                            "Current/Worst/Threshold: normalized values (higher is better; below threshold = failure). "
+                            "Raw: actual count. Red = below threshold; orange = problem sectors."),
+    "disk.smart.nvme_hint": ("Dados de saúde do padrão NVMe, como informados pelo próprio disco.",
+                             "NVMe standard health data, as reported by the drive itself."),
+    "disk.col.id": ("ID", "ID"),
+    "disk.col.attr": ("Atributo", "Attribute"),
+    "disk.col.cur": ("Atual", "Current"),
+    "disk.col.worst": ("Pior", "Worst"),
+    "disk.col.thr": ("Limite", "Threshold"),
+    "disk.col.raw": ("Bruto", "Raw"),
+    "disk.surface.title": ("Teste de superfície — {model}", "Surface test — {model}"),
+    "disk.surface.desc": ('Leitura: lê o disco bloco a bloco e mede quanto cada leitura demora — blocos lentos ou ilegíveis indicam setores com problema; nada é gravado. Dá para usar o PC durante os testes (fica um pouco mais lento).', 'Read: reads the disk block by block and times each read — slow or unreadable blocks point to problem sectors; nothing is written. You can keep using the PC during the tests (it gets a little slower).'),
+    "disk.surface.quick": ("Rápido (amostras espalhadas pelo disco, ~1 minuto)",
+                           "Quick (samples across the disk, ~1 minute)"),
+    "disk.surface.full": ("Completo (disco inteiro, {t})", "Full (entire disk, {t})"),
+    "disk.surface.min": ("~{n} min", "~{n} min"),
+    "disk.surface.hours": ("~{n} h", "~{n} h"),
+    "disk.surface.ssd": ("Em SSD o teste mostra áreas lentas, mas o SMART acima é o indicador mais confiável. "
+                         "Ler não desgasta o SSD.",
+                         "On SSDs the test shows slow areas, but SMART is the more reliable indicator. "
+                         "Reading does not wear out the SSD."),
+    "disk.surface.error": ('Erro', 'Error'),
+    "disk.surface.start": ("Iniciar teste", "Start test"),
+    "disk.surface.stop": ("Parar", "Stop"),
+    "disk.surface.running": ("Lendo…", "Reading…"),
+    "disk.surface.progress": ("{p}% lido · {s} MB/s", "{p}% read · {s} MB/s"),
+    "disk.surface.stopped": ("Teste interrompido.", "Test stopped."),
+    "disk.surface.result.ok": ("Nenhum bloco lento ou ilegível.", "No slow or unreadable blocks."),
+    "disk.surface.result.slow": ("{n} bloco(s) muito lento(s) (≥ 500 ms): podem ser setores fracos ou o disco ocupado "
+                                 "com outra tarefa naquele momento. Repita o teste com o PC parado para confirmar.",
+                                 "{n} very slow block(s) (≥ 500 ms): weak sectors or the disk was busy with another "
+                                 "task. Repeat with the PC idle to confirm."),
+    "disk.surface.result.errors": ("{n} bloco(s) ilegível(is)! Faça backup dos seus arquivos e planeje a troca do "
+                                   "disco.",
+                                   "{n} unreadable block(s)! Back up your files and plan to replace the drive."),
+    "disk.surface.summary": ("{t} s · média {s} MB/s", "{t} s · average {s} MB/s"),
+    "disk.write.mode": ("Escrita + verificação em", "Write + verify on"),
+    "disk.write.loading": ("Procurando as unidades deste disco…", "Looking for this disk's drives…"),
+    "disk.write.vol": ("{l}: ({free} livres)", "{l}: ({free} free)"),
+    "disk.write.note": ("Grava um arquivo temporário no espaço livre, medindo cada bloco, e depois lê tudo de volta "
+                        "conferindo byte a byte. Seus arquivos não são tocados e o arquivo some sozinho no fim — "
+                        "diferente do “Erase” do HDDScan, que apaga o disco inteiro.",
+                        "Writes a temporary file to free space, timing each block, then reads it all back and "
+                        "compares byte by byte. Your files are not touched and the file deletes itself at the end — "
+                        "unlike HDDScan's “Erase”, which wipes the whole disk."),
+    "disk.write.no_volume": ("Este disco não tem unidade com letra (C:, D:...): o teste de escrita não está disponível.",
+                             "This disk has no lettered drive (C:, D:...): the write test is unavailable."),
+    "disk.write.no_space": ("Pouco espaço livre neste disco para o teste de escrita (precisa de pelo menos 3 GB).",
+                            "Not enough free space on this disk for the write test (needs at least 3 GB)."),
+    "disk.write.confirm.title": ("Testar escrita em {l}: com {gb} GB?", "Test writing {gb} GB on {l}:?"),
+    "disk.write.confirm.text": ("Um arquivo temporário será gravado em {folder} e lido de volta para conferência. "
+                                "Ele é apagado automaticamente ao terminar ou se você parar. Nenhum arquivo seu é "
+                                "alterado. O disco fica mais lento durante o teste.",
+                                "A temporary file will be written to {folder} and read back for checking. It is "
+                                "deleted automatically when done or if you stop. None of your files are changed. "
+                                "The disk will be slower during the test."),
+    "disk.write.writing": ("Gravando… {p}% · {s} MB/s", "Writing… {p}% · {s} MB/s"),
+    "disk.write.verifying": ("Conferindo o que foi gravado… {p}% · {s} MB/s", "Verifying what was written… {p}% · {s} MB/s"),
+    "disk.write.result.ok": ("Tudo gravado e conferido sem erros.", "Everything written and verified with no errors."),
+    "disk.write.result.mismatch": ("{n} bloco(s) voltaram diferentes do que foi gravado! O disco está corrompendo "
+                                   "dados: faça backup já e planeje a troca.",
+                                   "{n} block(s) came back different from what was written! The disk is corrupting "
+                                   "data: back up now and plan a replacement."),
+    "disk.write.result.errors": ("{n} bloco(s) não puderam ser gravados ou lidos. Faça backup e planeje a troca.",
+                                 "{n} block(s) could not be written or read. Back up and plan a replacement."),
+    "disk.write.summary": ("escrita {w} MB/s · leitura {r} MB/s", "write {w} MB/s · read {r} MB/s"),
+    "disk.write.leftover": ("o arquivo temporário ainda existe e será apagado pelo Windows",
+                            "the temporary file still exists and Windows will delete it"),
+    "disk.surface.failed": ("Não foi possível ler o disco: {e}", "Could not read the disk: {e}"),
     "common.save": ("Salvar", "Save"),
     # Modos
     "modes.gamer": ("Modo Gamer", "Gamer mode"),

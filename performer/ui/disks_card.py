@@ -1,0 +1,489 @@
+"""Cartão "Discos" da aba Saúde: SMART (como o CrystalDiskInfo) e teste de superfície (como o HDDScan)."""
+from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (
+    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
+    QLabel, QMessageBox, QProgressBar, QPushButton, QRadioButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QWidget,
+)
+
+from performer import APP_NAME
+from performer.core import admin
+from performer.core import disks as dk
+from performer.core.i18n import tr
+from performer.core.tasks import run_async, track
+from performer.ui import theme
+from performer.ui.programs_page import fixed_rows, human_size
+
+STATUS_COLOR = {"good": "ok", "caution": "warn", "bad": "accent", "unknown": "muted"}
+NOTE_ICON = {"bad": "✗", "warn": "⚠", "info": "•"}
+# Cores das faixas do teste de superfície (rápido → lento → erro), no espírito do HDDScan
+BAND_COLORS = ("#4b5563", "#6b7280", "#22c55e", "#eab308", "#f97316", "#ef4444", "#7f1d1d")
+
+
+def _hours(h: int) -> str:
+    days = h / 24
+    if days >= 365:
+        return tr("disk.hours.years", h=f"{h:,}".replace(",", "."), y=f"{days / 365:.1f}")
+    return tr("disk.hours.days", h=f"{h:,}".replace(",", "."), d=f"{days:.0f}")
+
+
+def _tb(gb) -> str:
+    if gb is None:
+        return "—"
+    return f"{gb / 1000:.1f} TB" if gb >= 1000 else f"{gb} GB"
+
+
+class DisksCard(QFrame):
+    def __init__(self, on_elevate):
+        super().__init__(objectName="card")
+        self.on_elevate = on_elevate
+        self.disks: list[dk.Disk] = []
+        self.loaded = False
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(20, 18, 20, 18)
+        lay.setSpacing(10)
+        head = QHBoxLayout()
+        self.title = QLabel(objectName="cardTitle")
+        self.refresh_btn = QPushButton()
+        self.refresh_btn.clicked.connect(self.reload)
+        head.addWidget(self.title, 1)
+        head.addWidget(self.refresh_btn)
+        lay.addLayout(head)
+        self.desc = QLabel(objectName="muted", wordWrap=True)
+        lay.addWidget(self.desc)
+        admin_row = QHBoxLayout()
+        self.admin_note = QLabel(wordWrap=True)
+        self.elevate_btn = QPushButton(objectName="primary")
+        self.elevate_btn.clicked.connect(self.on_elevate)
+        admin_row.addWidget(self.admin_note, 1)
+        admin_row.addWidget(self.elevate_btn)
+        lay.addLayout(admin_row)
+        self.grid = QGridLayout()
+        self.grid.setHorizontalSpacing(16)
+        self.grid.setVerticalSpacing(12)
+        self.grid.setColumnStretch(1, 1)
+        lay.addLayout(self.grid)
+        self._rows: list[QWidget] = []
+        self.retranslate()
+
+    def ensure_loaded(self):
+        if not self.loaded:
+            self.loaded = True
+            self.reload()
+
+    def reload(self):
+        if not admin.is_admin():
+            self._render()
+            return
+        self.refresh_btn.setEnabled(False)
+        self.admin_note.setText(tr("disk.reading"))
+        self.admin_note.show()
+        run_async(dk.read_disks, on_done=self._loaded, on_error=lambda exc: self._loaded([], str(exc)))
+
+    def _loaded(self, disks, error=""):
+        self.refresh_btn.setEnabled(True)
+        self.disks = disks
+        self._render(error)
+
+    def _clear(self):
+        for w in self._rows:
+            w.hide()
+            w.setParent(None)
+            w.deleteLater()
+        self._rows = []
+
+    def _render(self, error=""):
+        self._clear()
+        is_admin = admin.is_admin()
+        self.elevate_btn.setVisible(not is_admin)
+        self.refresh_btn.setVisible(is_admin)
+        if not is_admin:
+            self.admin_note.setText("🛡 " + tr("disk.need_admin"))
+            self.admin_note.show()
+            return
+        if error or not self.disks:
+            self.admin_note.setText(tr("disk.none", e=error) if error else tr("disk.none", e="—"))
+            self.admin_note.show()
+            return
+        self.admin_note.hide()
+        c = theme.current
+        for r, d in enumerate(self.disks):
+            status = QLabel(f"● {tr(f'disk.status.{d.status}')}")
+            status.setStyleSheet(f"color: {c[STATUS_COLOR[d.status]]}; font-weight: 700; font-size: 11pt;")
+            status.setMinimumWidth(110)
+            status.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+            info = QLabel(wordWrap=True)
+            info.setTextFormat(Qt.RichText)
+            info.setText(self._info_html(d))
+            btns = QWidget()
+            bl = QVBoxLayout(btns)
+            bl.setContentsMargins(0, 0, 0, 0)
+            smart = QPushButton(tr("disk.smart"))
+            smart.clicked.connect(lambda _=False, disk=d: SmartDialog(self, disk).exec())
+            surf = QPushButton(tr("disk.surface"))
+            surf.clicked.connect(lambda _=False, disk=d: SurfaceDialog(self, disk).exec())
+            bl.addWidget(smart)
+            bl.addWidget(surf)
+            bl.addStretch(1)
+            for col, w in enumerate((status, info, btns)):
+                self.grid.addWidget(w, r, col, Qt.AlignTop)
+                self._rows.append(w)
+
+    def _info_html(self, d: dk.Disk) -> str:
+        c = theme.current
+        muted = c["muted"]
+        parts = [tr(f"disk.kind.{d.kind}"), human_size(d.size)]
+        line1 = f"<b>{d.model}</b> <span style='color:{muted}'>· {' · '.join(parts)} · {tr('disk.number', n=d.n)}</span>"
+        facts = []
+        if d.temp is not None:
+            facts.append(f"{tr('disk.temp')} <b>{d.temp:.0f} °C</b>")
+        if d.life is not None and d.ssd:
+            facts.append(f"{tr('disk.life')} <b>{d.life}%</b>")
+        if d.poh:
+            facts.append(f"{tr('disk.poh')} <b>{_hours(d.poh)}</b>")
+        if d.cycles:
+            facts.append(f"{tr('disk.cycles')} <b>{d.cycles:,}</b>".replace(",", "."))
+        if d.writes_gb is not None:
+            facts.append(f"{tr('disk.written')} <b>{_tb(d.writes_gb)}</b>")
+        html = line1 + "<br>" + " &nbsp;·&nbsp; ".join(facts)
+        colors = {"bad": c["accent"], "warn": c["warn"], "info": muted}
+        for level, key, values in d.notes:
+            html += f"<br><span style='color:{colors[level]}'>{NOTE_ICON[level]} {tr(key, **values)}</span>"
+        if d.status == "good" and not d.notes:
+            html += f"<br><span style='color:{c['ok']}'>✓ {tr('disk.all_ok')}</span>"
+        return html
+
+    def retranslate(self):
+        self.title.setText(tr("disk.title"))
+        self.desc.setText(tr("disk.desc"))
+        self.refresh_btn.setText(tr("disk.refresh"))
+        self.elevate_btn.setText(tr("btn.elevate"))
+        if self.loaded or not admin.is_admin():
+            self._render()
+
+
+class SmartDialog(QDialog):
+    """Tabela SMART completa, como no CrystalDiskInfo."""
+
+    def __init__(self, parent, d: dk.Disk):
+        super().__init__(parent)
+        self.setWindowTitle(f"SMART — {d.model}")
+        self.setMinimumSize(820, 560)
+        lay = QVBoxLayout(self)
+        c = theme.current
+        status = QLabel(f"● {tr(f'disk.status.{d.status}')} — {d.model}  ·  {tr('disk.fw')} {d.fw or '—'}")
+        status.setStyleSheet(f"color: {c[STATUS_COLOR[d.status]]}; font-weight: 700; font-size: 11pt;")
+        lay.addWidget(status)
+        lay.addWidget(QLabel(tr("disk.smart.nvme_hint") if d.nvme else tr("disk.smart.ata_hint"),
+                             objectName="muted", wordWrap=True))
+        cols = (["disk.col.attr", "disk.col.raw"] if d.nvme else
+                ["disk.col.id", "disk.col.attr", "disk.col.cur", "disk.col.worst", "disk.col.thr", "disk.col.raw"])
+        table = QTableWidget(len(d.attrs), len(cols))
+        table.setHorizontalHeaderLabels([tr(k) for k in cols])
+        table.verticalHeader().hide()
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        table.setAlternatingRowColors(True)
+        table.setShowGrid(False)
+        fixed_rows(table, 28)
+        h = table.horizontalHeader()
+        name_col = 0 if d.nvme else 1
+        for i in range(len(cols)):
+            h.setSectionResizeMode(i, QHeaderView.Stretch if i == name_col else QHeaderView.Fixed)
+            if i != name_col:
+                h.resizeSection(i, 170 if cols[i] == "disk.col.raw" else 70)
+        for r, a in enumerate(d.attrs):
+            failing = not d.nvme and a["thr"] and a["cur"] and a["cur"] <= a["thr"]
+            watched = not d.nvme and a["id"] in dk.WATCH and dk._low32(a["raw"]) > 0
+            raw = f"{a['raw']:,}".replace(",", ".")
+            values = ([a["name"], raw] if d.nvme else
+                      [f"{a['id']:02X}", a["name"], str(a["cur"]), str(a["worst"]), str(a["thr"]), raw])
+            for col, text in enumerate(values):
+                item = QTableWidgetItem(text)
+                if col != name_col:
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if failing or watched:
+                    item.setForeground(QColor(c["accent"] if failing else c["warn"]))
+                table.setItem(r, col, item)
+        lay.addWidget(table, 1)
+        ok = QDialogButtonBox(QDialogButtonBox.Close)
+        ok.button(QDialogButtonBox.Close).setText(tr("common.close"))
+        ok.rejected.connect(self.reject)
+        lay.addWidget(ok)
+
+
+class SurfaceMap(QWidget):
+    """Grade de blocos do disco, colorida pela leitura mais lenta de cada pedaço."""
+
+    def __init__(self):
+        super().__init__()
+        self.cells = [-1] * dk.CELLS
+        self.setMinimumHeight(240)
+
+    def sizeHint(self):
+        return QSize(760, 300)
+
+    def set_cells(self, cells):
+        self.cells = cells
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        n = len(self.cells)
+        w, h = self.width(), self.height()
+        cols = 60
+        rows = (n + cols - 1) // cols
+        cw, ch = w / cols, h / rows
+        empty = QColor(theme.current["surface"])
+        border = QColor(theme.current["bg"])
+        for i, band in enumerate(self.cells):
+            x, y = (i % cols) * cw, (i // cols) * ch
+            p.fillRect(QRectF(x + 1, y + 1, cw - 2, ch - 2), empty if band < 0 else QColor(BAND_COLORS[band]))
+        p.setPen(border)
+        p.end()
+
+
+class SurfaceWorker(QThread):
+    progressed = Signal(object, object, object, float, str)
+    finished_ok = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, disk: dk.Disk, full: bool, write: tuple | None = None):
+        super().__init__()
+        self.disk, self.full = disk, full
+        self.write = write  # (letra, tamanho em bytes) para o teste de escrita
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        try:
+            if self.write:
+                res = dk.write_test(self.write[0], self.write[1],
+                                    lambda c, k, f, s, ph: self.progressed.emit(c, k, f, s, ph),
+                                    cancelled=lambda: self._stop)
+            else:
+                res = dk.surface_scan(self.disk.n, self.disk.size, self.full,
+                                      lambda c, k, f, s: self.progressed.emit(c, k, f, s, "read"),
+                                      cancelled=lambda: self._stop)
+            self.finished_ok.emit(res)
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
+
+
+class SurfaceDialog(QDialog):
+    """Teste de superfície SOMENTE LEITURA: nada é gravado no disco."""
+
+    def __init__(self, parent, d: dk.Disk):
+        super().__init__(parent)
+        self.disk = d
+        self.worker = None
+        self.setWindowTitle(tr("disk.surface.title", model=d.model))
+        self.setMinimumSize(820, 620)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel(f"<b>{d.model}</b> · {human_size(d.size)} · {tr(f'disk.kind.{d.kind}')}"))
+        lay.addWidget(QLabel(tr("disk.surface.desc"), objectName="muted", wordWrap=True))
+        modes = QHBoxLayout()
+        self.quick = QRadioButton(tr("disk.surface.quick"))
+        self.full = QRadioButton(tr("disk.surface.full", t=self._estimate()))
+        self.quick.setChecked(True)
+        modes.addWidget(self.quick)
+        modes.addWidget(self.full)
+        modes.addStretch(1)
+        lay.addLayout(modes)
+        # Escrita + verificação num arquivo temporário (não apaga nada do disco)
+        wrow = QHBoxLayout()
+        self.write = QRadioButton(tr("disk.write.mode"))
+        self.write.setEnabled(False)
+        self.vol = QComboBox()
+        self.vol.setEnabled(False)
+        self.wsize = QComboBox()
+        self.wsize.setEnabled(False)
+        self.vol.currentIndexChanged.connect(self._fill_sizes)
+        self.write.toggled.connect(self._mode_changed)
+        wrow.addWidget(self.write)
+        wrow.addWidget(self.vol)
+        wrow.addWidget(self.wsize)
+        wrow.addStretch(1)
+        lay.addLayout(wrow)
+        self.write_note = QLabel(tr("disk.write.loading"), objectName="muted", wordWrap=True)
+        lay.addWidget(self.write_note)
+        self.volumes = []
+        run_async(dk.volumes_of, d.n, on_done=self._volumes, on_error=lambda _e: self._volumes([]))
+        if d.ssd:
+            lay.addWidget(QLabel("ℹ " + tr("disk.surface.ssd"), objectName="muted", wordWrap=True))
+        self.map = SurfaceMap()
+        lay.addWidget(self.map, 1)
+        legend = QGridLayout()
+        self.counts = []
+        labels = [f"< {b} ms" for b in dk.BANDS] + [f"≥ {dk.BANDS[-1]} ms", tr("disk.surface.error")]
+        for i, text in enumerate(labels):
+            sw = QLabel()
+            sw.setFixedSize(14, 14)
+            sw.setStyleSheet(f"background: {BAND_COLORS[i]}; border-radius: 3px;")
+            lbl = QLabel(text)
+            cnt = QLabel("0")
+            cnt.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            cnt.setMinimumWidth(90)
+            self.counts.append(cnt)
+            r, c0 = i % 4, (i // 4) * 4
+            legend.addWidget(sw, r, c0)
+            legend.addWidget(lbl, r, c0 + 1)
+            legend.addWidget(cnt, r, c0 + 2)
+        legend.setColumnStretch(3, 1)
+        legend.setColumnStretch(7, 1)
+        lay.addLayout(legend)
+        self.bar = QProgressBar(textVisible=True)
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(0)
+        self.status = QLabel(objectName="muted", wordWrap=True)
+        lay.addWidget(self.bar)
+        lay.addWidget(self.status)
+        foot = QHBoxLayout()
+        self.start_btn = QPushButton(tr("disk.surface.start"), objectName="primary")
+        self.start_btn.clicked.connect(self._start)
+        self.stop_btn = QPushButton(tr("disk.surface.stop"))
+        self.stop_btn.clicked.connect(self._stop)
+        self.stop_btn.setEnabled(False)
+        close = QPushButton(tr("common.close"))
+        close.clicked.connect(self.reject)
+        foot.addStretch(1)
+        foot.addWidget(self.start_btn)
+        foot.addWidget(self.stop_btn)
+        foot.addWidget(close)
+        lay.addLayout(foot)
+
+    def _estimate(self) -> str:
+        speed = 1500e6 if self.disk.nvme else (400e6 if self.disk.ssd else 120e6)
+        minutes = self.disk.size / speed / 60
+        return tr("disk.surface.min", n=max(1, round(minutes))) if minutes < 90 else \
+            tr("disk.surface.hours", n=f"{minutes / 60:.1f}")
+
+    def _volumes(self, vols):
+        try:
+            self._fill_volumes(vols)
+        except RuntimeError:
+            pass  # a janela já foi fechada antes da leitura terminar
+
+    def _fill_volumes(self, vols):
+        self.volumes = vols
+        self.vol.clear()
+        for v in vols:
+            self.vol.addItem(tr("disk.write.vol", l=v["letter"], free=human_size(v["free"])), v)
+        usable = [v for v in vols if v["free"] > dk.FREE_MARGIN + dk.WRITE_SIZES_GB[0] * 1024 ** 3]
+        self.write.setEnabled(bool(usable))
+        self.write_note.setText(tr("disk.write.note") if usable else
+                                tr("disk.write.no_space") if vols else tr("disk.write.no_volume"))
+        self._fill_sizes()
+
+    def _fill_sizes(self):
+        self.wsize.clear()
+        v = self.vol.currentData()
+        if not v:
+            return
+        for gb in dk.WRITE_SIZES_GB:
+            if v["free"] > dk.FREE_MARGIN + gb * 1024 ** 3:
+                self.wsize.addItem(f"{gb} GB", gb)
+
+    def _mode_changed(self, on):
+        self.vol.setEnabled(on)
+        self.wsize.setEnabled(on)
+
+    def _start(self):
+        write = None
+        if self.write.isChecked():
+            v, gb = self.vol.currentData(), self.wsize.currentData()
+            if not v or not gb:
+                return
+            box = QMessageBox(self)
+            box.setWindowTitle(APP_NAME)
+            box.setIcon(QMessageBox.Question)
+            box.setText(tr("disk.write.confirm.title", l=v["letter"], gb=gb))
+            box.setInformativeText(tr("disk.write.confirm.text", folder=dk.write_test_folder(v["letter"])))
+            yes = box.addButton(tr("disk.surface.start"), QMessageBox.AcceptRole)
+            box.addButton(tr("common.cancel"), QMessageBox.RejectRole)
+            box.exec()
+            if box.clickedButton() is not yes:
+                return
+            write = (v["letter"], gb * 1024 ** 3)
+        self.map.set_cells([-1] * dk.CELLS)
+        self.bar.setValue(0)
+        for c in self.counts:
+            c.setText("0")
+        self.worker = SurfaceWorker(self.disk, self.full.isChecked(), write)
+        self.worker.progressed.connect(self._progress)
+        self.worker.finished_ok.connect(self._done)
+        self.worker.failed.connect(self._failed)
+        self.start_btn.setEnabled(False)
+        for w in (self.quick, self.full, self.write, self.vol, self.wsize):
+            w.setEnabled(False)
+        self.stop_btn.setEnabled(True)
+        self.status.setText(tr("disk.surface.running"))
+        track(self.worker).start()
+
+    def _progress(self, cells, counts, fraction, mb_s, phase="read"):
+        self.map.set_cells(cells)
+        for lbl, n in zip(self.counts, counts):
+            lbl.setText(f"{n:,}".replace(",", "."))
+        if fraction is not None and phase != "done":
+            self.bar.setValue(int(fraction * 1000))
+            key = {"write": "disk.write.writing", "verify": "disk.write.verifying"}.get(phase, "disk.surface.progress")
+            self.status.setText(tr(key, p=f"{fraction * 100:.1f}", s=f"{mb_s:.0f}"))
+
+    def _done(self, res):
+        self._idle()
+        counts = res["counts"]
+        slow, errors = counts[len(dk.BANDS)], counts[len(dk.BANDS) + 1]
+        if "write_mb_s" in res:  # teste de escrita
+            if res["cancelled"]:
+                text = tr("disk.surface.stopped")
+            elif res["mismatches"]:
+                text = "✗ " + tr("disk.write.result.mismatch", n=res["mismatches"])
+            elif errors:
+                text = "✗ " + tr("disk.write.result.errors", n=errors)
+            elif slow:
+                text = "⚠ " + tr("disk.surface.result.slow", n=slow)
+            else:
+                text = "✓ " + tr("disk.write.result.ok")
+            text += "  ·  " + tr("disk.write.summary", w=f"{res['write_mb_s']:.0f}", r=f"{res['read_mb_s']:.0f}")
+            if res.get("leftover"):
+                text += "  ·  " + tr("disk.write.leftover")
+            self.status.setText(text)
+            return
+        if res["cancelled"]:
+            text = tr("disk.surface.stopped")
+        elif errors:
+            text = "✗ " + tr("disk.surface.result.errors", n=errors)
+        elif slow:
+            text = "⚠ " + tr("disk.surface.result.slow", n=slow)
+        else:
+            text = "✓ " + tr("disk.surface.result.ok")
+        self.status.setText(text + "  ·  " + tr("disk.surface.summary", t=f"{res['seconds']:.0f}",
+                                                s=f"{res['mb_s']:.0f}"))
+
+    def _failed(self, msg):
+        self._idle()
+        self.status.setText(tr("disk.surface.failed", e=msg))
+
+    def _idle(self):
+        self.start_btn.setEnabled(True)
+        self.quick.setEnabled(True)
+        self.full.setEnabled(True)
+        self.write.setEnabled(self.vol.count() > 0 and self.wsize.count() > 0)
+        self._mode_changed(self.write.isChecked())
+        self.stop_btn.setEnabled(False)
+        self.worker = None
+
+    def _stop(self):
+        if self.worker:
+            self.worker.stop()
+            self.stop_btn.setEnabled(False)
+
+    def reject(self):
+        if self.worker:
+            self.worker.stop()
+            self.worker.wait(5000)
+        super().reject()

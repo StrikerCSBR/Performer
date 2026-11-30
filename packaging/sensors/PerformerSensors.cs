@@ -26,8 +26,58 @@ class PerformerSensors
         return sb.ToString();
     }
 
+    // --disks: dados SMART de todos os discos (como o CrystalDiskInfo), uma linha JSON. Exige administrador.
+    static void DumpDisks()
+    {
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        StringBuilder sb = new StringBuilder("[");
+        bool first = true;
+        try { DiskInfoToolkit.StorageManager.ReloadStorages(); } catch { }
+        foreach (DiskInfoToolkit.Storage s in DiskInfoToolkit.StorageManager.Storages)
+        {
+            if (!first) sb.Append(",");
+            first = false;
+            DiskInfoToolkit.SmartInfo m = null;
+            try { m = s.Smart; } catch { }
+            sb.AppendFormat(inv,
+                "{{\"n\":{0},\"model\":\"{1}\",\"fw\":\"{2}\",\"nvme\":{3},\"ssd\":{4},\"bus\":\"{5}\",\"size\":{6},\"removable\":{7}",
+                s.DriveNumber, Esc(s.Model), Esc(s.Firmware), s.IsNVMe ? "true" : "false", s.IsSSD ? "true" : "false",
+                s.BusType, s.TotalSize, s.IsRemoveableMedia ? "true" : "false");
+            if (m != null)
+            {
+                sb.AppendFormat(inv, ",\"temp\":{0},\"temp_warn\":{1},\"temp_crit\":{2},\"life\":{3},\"reads_gb\":{4},\"writes_gb\":{5},\"poh\":{6},\"cycles\":{7},\"attrs\":[",
+                    Num(m.Temperature), Num(m.TemperatureWarning), Num(m.TemperatureCritical), Num(m.Life),
+                    Num(m.HostReads), Num(m.HostWrites), m.DetectedPowerOnHours, m.PowerOnCount);
+                bool firstAttr = true;
+                if (m.SmartAttributes != null)
+                    foreach (DiskInfoToolkit.SmartAttribute a in m.SmartAttributes)
+                    {
+                        if (!firstAttr) sb.Append(",");
+                        firstAttr = false;
+                        sb.AppendFormat(inv, "{{\"id\":{0},\"name\":\"{1}\",\"cur\":{2},\"worst\":{3},\"thr\":{4},\"raw\":{5}}}",
+                            a.Attribute.ID, Esc(a.Info == null ? "" : a.Info.Name), a.Attribute.CurrentValue,
+                            a.Attribute.WorstValue, a.Attribute.Threshold, a.Attribute.RawValueULong);
+                    }
+                sb.Append("]");
+            }
+            sb.Append("}");
+        }
+        sb.Append("]");
+        Console.WriteLine(sb.ToString());
+    }
+
+    static string Num(object v)
+    {
+        return v == null ? "null" : Convert.ToString(v, CultureInfo.InvariantCulture);
+    }
+
     static void Main(string[] args)
     {
+        if (Array.IndexOf(args, "--disks") >= 0)
+        {
+            DumpDisks();
+            return;
+        }
         int interval = 1000;
         bool once = Array.IndexOf(args, "--once") >= 0;
 

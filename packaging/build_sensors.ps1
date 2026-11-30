@@ -1,4 +1,4 @@
-# Monta a pasta sensors_runtime\ (leitor de sensores + LibreHardwareMonitorLib + instalador do PawnIO).
+﻿# Monta a pasta sensors_runtime\ (leitor de sensores + LibreHardwareMonitorLib + instalador do PawnIO).
 # Baixa versões FIXAS e confere o SHA-256: se um arquivo não bater, o processo para.
 # Uso: powershell -ExecutionPolicy Bypass -File packaging\build_sensors.ps1
 $ErrorActionPreference = "Stop"
@@ -42,7 +42,7 @@ Get-ChildItem $lhm -Filter "LICENSE*" -ErrorAction SilentlyContinue | Copy-Item 
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fw = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
 & $csc /nologo /target:exe /platform:x64 /optimize+ /out:"$out\PerformerSensors.exe" `
-    /r:"$out\LibreHardwareMonitorLib.dll" /r:"$fw\netstandard.dll" /r:System.dll `
+    /r:"$out\LibreHardwareMonitorLib.dll" /r:"$out\DiskInfoToolkit.dll" /r:"$fw\netstandard.dll" /r:System.dll `
     (Join-Path $PSScriptRoot "sensors\PerformerSensors.cs")
 if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o leitor de sensores" }
 Copy-Item (Join-Path $lhm "LibreHardwareMonitor.exe.config") "$out\PerformerSensors.exe.config" -Force

@@ -23,7 +23,8 @@ def selftest(out_path: str) -> int:
     import time
     import traceback
 
-    from performer.core import cleanup, hardware, health, modes, monitor, programs, sensors, startup, tweaks, updater
+    from performer.core import (cleanup, disks, hardware, health, modes, monitor, programs, sensors, startup,
+                                tweaks, updater)
 
     def _sensors_once():
         import subprocess
@@ -46,6 +47,7 @@ def selftest(out_path: str) -> int:
         "updater": lambda: updater.check()["available"],
         "sensors": lambda: _sensors_once(),
         "tweaks": lambda: {k: g() for k, (g, _) in tweaks.TWEAKS.items()},
+        "disks": lambda: [(d.model, d.status) for d in disks.read_disks()],  # vazio sem administrador
         "icon": lambda: (Path(__file__).resolve().parent / "assets" / "icon.ico").exists(),
     }
     results = {"version": __version__, "frozen": bool(getattr(sys, "frozen", False))}

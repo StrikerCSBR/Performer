@@ -12,6 +12,7 @@ from performer.core import health as hl
 from performer.core.i18n import STRINGS, i18n, tr
 from performer.core.tasks import run_async, track
 from performer.ui import theme
+from performer.ui.disks_card import DisksCard
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import human_size
 
@@ -84,6 +85,10 @@ class HealthPage(BasePage):
         dlay.addLayout(self.diag_grid)
         col.addWidget(self.diag_card)
 
+        # --- Discos (SMART e teste de superfície)
+        self.disks_card = DisksCard(self.on_elevate)
+        col.addWidget(self.disks_card)
+
         # --- Reparos
         self.rep_card = QFrame(objectName="card")
         rlay = QVBoxLayout(self.rep_card)
@@ -142,6 +147,7 @@ class HealthPage(BasePage):
         if not self.loaded:
             self.loaded = True
             self.reload()
+            self.disks_card.ensure_loaded()
 
     def reload(self):
         self.recheck_btn.setEnabled(False)
@@ -306,6 +312,7 @@ class HealthPage(BasePage):
 
     def retranslate(self):
         self.diag_title.setText(tr("health.diag"))
+        self.disks_card.retranslate()
         self.recheck_btn.setText(tr("health.recheck"))
         self.rep_title.setText(tr("health.repairs"))
         self.rep_desc.setText(tr("health.repairs.desc"))
