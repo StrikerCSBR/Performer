@@ -8,6 +8,7 @@ from performer import APP_NAME
 from performer.core import admin
 from performer.core.i18n import i18n, tr
 from performer.ui.hardware_page import HardwarePage
+from performer.ui.cleanup_page import CleanupPage
 from performer.ui.health_page import HealthPage
 from performer.ui.modes_page import ModesPage
 from performer.ui.pages import PlaceholderPage, SettingsPage
@@ -62,6 +63,8 @@ class MainWindow(QMainWindow):
                 page = ModesPage()
             elif key == "health":
                 page = HealthPage(on_elevate=self._elevate)
+            elif key == "cleanup":
+                page = CleanupPage(on_elevate=self._elevate)
             else:
                 page = PlaceholderPage(key, stage)
             self._add_page(key, page)
