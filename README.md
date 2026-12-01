@@ -23,8 +23,8 @@ O Performer verifica sozinho se há uma versão nova ao abrir e atualiza com um 
 | **Saúde do sistema** | Desligamentos inesperados, telas azuis, erros de hardware, saúde dos discos, espaço livre; reparos oficiais (ponto de restauração, DISM, SFC, CHKDSK) com andamento |
 | **Hardware e drivers** | Inventário completo, drivers com erro ou antigos, versão mais recente do driver NVIDIA e busca no Windows Update (sem instalar nada) |
 | **Inicialização** | O que abre com o Windows, com ativar/desativar reversível (o mesmo mecanismo do Gerenciador de Tarefas) |
-| **Discos** (em Saúde do sistema) | SMART de cada disco como o CrystalDiskInfo (Bom/Atenção/Ruim, vida útil, horas ligado, tabela completa) e testes como o HDDScan: leitura de superfície com mapa de blocos e escrita + verificação num arquivo temporário (nunca apaga dados); **velocidade comparada com a especificação de fábrica** |
-| **Monitor** | CPU, GPU (qualquer marca: NVIDIA, AMD ou Intel, inclusive vídeo integrado), memória, discos, rede e temperaturas em tempo real; programas que mais consomem; **monitor compacto** sempre visível (itens à escolha, atalho Ctrl+Shift+O) |
+| **Discos** (em Saúde do sistema) | SMART de cada disco como o CrystalDiskInfo (Bom/Atenção/Ruim, vida útil, horas ligado, tabela completa) e testes como o HDDScan: leitura de superfície com mapa de blocos e escrita + verificação num arquivo temporário (nunca apaga dados); **velocidade comparada com a especificação de fábrica**; no modo Avançado, **apagar o disco inteiro** (com várias confirmações; nunca o disco do Windows) |
+| **Monitor** | CPU, GPU (qualquer marca: NVIDIA, AMD ou Intel, inclusive vídeo integrado), memória, discos, rede e temperaturas em tempo real; programas que mais consomem; **monitor compacto** sempre visível com **FPS de qualquer jogo** (itens à escolha, atalho Ctrl+Shift+O) |
 | **Limpeza** | Temporários, relatórios de erro, caches (Windows Update, navegadores, shaders), miniaturas e Lixeira — você escolhe o que apagar |
 | **Configurações** | Tema claro/escuro/igual ao Windows, português/inglês, modo Simples/Avançado, tamanho do texto, permissão única ao abrir, atualizações |
 

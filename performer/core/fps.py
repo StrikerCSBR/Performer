@@ -51,8 +51,9 @@ class FpsReader:
     def start(self) -> bool:
         if self.proc or state() != "ok":
             return False
+        # --no_track_input: o Performer não precisa saber de teclado/mouse (mais leve e mais privado)
         args = [presentmon(), "--output_stdout", "--stop_existing_session", "--session_name", SESSION,
-                "--no_console_stats"]
+                "--no_console_stats", "--no_track_input"]
         self.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
                                      creationflags=winapi.CREATE_NO_WINDOW)

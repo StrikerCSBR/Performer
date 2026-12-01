@@ -11,3 +11,10 @@ PawnIO 2.2.0 (driver de leitura de hardware, instalado apenas se o usuário esco
   Autor: namazso. Instalador com assinatura digital do autor.
   Licença conforme o projeto PawnIO (GPL-2.0 / LGPL-2.1 para os componentes respectivos).
   O driver pode ser removido a qualquer momento em Configurações > Aplicativos > PawnIO.
+
+PresentMon 2.6.0 (medição de FPS no monitor compacto)
+  https://github.com/GameTechDev/PresentMon
+  Autor: Intel Corporation. Executável com assinatura digital da Intel, distribuído sem modificações.
+  Licença: MIT — Copyright (C) 2017-2024 Intel Corporation.
+  Funciona com placas de vídeo de qualquer marca: lê os eventos de quadros que o próprio Windows registra,
+  sem injetar nada nos jogos.

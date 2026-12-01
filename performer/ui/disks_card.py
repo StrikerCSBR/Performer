@@ -1,15 +1,16 @@
 """Cartão "Discos" da aba Saúde: SMART (como o CrystalDiskInfo) e teste de superfície (como o HDDScan)."""
-from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
-    QLabel, QMessageBox, QProgressBar, QPushButton, QRadioButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
+    QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QRadioButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
     QWidget,
 )
 
 from performer import APP_NAME
 from performer.core import admin
 from performer.core import disks as dk
+from performer.core import erase as er
 from performer.core import speed as sp
 from performer.core.i18n import tr
 from performer.core.tasks import run_async, track
@@ -132,6 +133,12 @@ class DisksCard(QFrame):
             bl.addWidget(spd)
             bl.addWidget(smart)
             bl.addWidget(surf)
+            # Apagar o disco inteiro: só no modo Avançado (evita clique por engano)
+            wipe = QPushButton("⚠ " + tr("erase.open"))
+            wipe.setStyleSheet(f"color: {theme.current['accent']};")
+            wipe.setVisible(mode.advanced)
+            wipe.clicked.connect(lambda _=False, disk=d: EraseDialog(self, disk).exec())
+            bl.addWidget(wipe)
             bl.addStretch(1)
             for col, w in enumerate((status, info, btns)):
                 self.grid.addWidget(w, r, col, Qt.AlignTop)
@@ -669,4 +676,219 @@ class SpeedDialog(QDialog):
         if self.worker:
             self.worker.stop()
             self.worker.wait(10000)
+        super().reject()
+
+
+class EraseWorker(QThread):
+    progressed = Signal(object, object, object, float)
+    finished_ok = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, n, name, size):
+        super().__init__()
+        self.n, self.name, self.size = n, name, size
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        try:
+            res = er.erase(self.n, self.name, self.size, lambda c, k, f, s: self.progressed.emit(c, k, f, s),
+                           cancelled=lambda: self._stop)
+            self.finished_ok.emit(res)
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
+
+
+class EraseDialog(QDialog):
+    """APAGAR O DISCO INTEIRO. Várias travas para não acontecer por engano."""
+
+    def __init__(self, parent, d: dk.Disk):
+        super().__init__(parent)
+        self.disk = d
+        self.info = None
+        self.worker = None
+        self.setWindowTitle(tr("erase.title", model=d.model))
+        self.setMinimumSize(760, 640)
+        c = theme.current
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel(f"<b>{d.model}</b> · {human_size(d.size)} · {tr(f'disk.kind.{d.kind}')} · "
+                             f"{tr('disk.number', n=d.n)}"))
+        self.warning = QLabel(wordWrap=True)
+        self.warning.setTextFormat(Qt.RichText)
+        self.warning.setStyleSheet(f"background: {c['surface']}; border: 2px solid {c['accent']}; "
+                                   f"border-radius: 8px; padding: 12px;")
+        self.warning.setText(f"<span style='color:{c['accent']}; font-size:13pt; font-weight:800'>"
+                             f"⚠ {tr('erase.warn.title')}</span><br><br>{tr('erase.warn.text')}")
+        lay.addWidget(self.warning)
+        self.contents = QLabel(tr("erase.reading"), wordWrap=True)
+        self.contents.setTextFormat(Qt.RichText)
+        lay.addWidget(self.contents)
+        # Caixa + texto que quebra linha (o aviso de responsabilidade precisa aparecer inteiro)
+        self.agree = QCheckBox()
+        self.agree.setEnabled(False)
+        agree_text = QLabel(tr("erase.agree"), wordWrap=True)
+        agree_text.setStyleSheet("font-weight: 600;")
+        agree_text.mousePressEvent = lambda _e: self.agree.isEnabled() and self.agree.toggle()
+        agree_row = QHBoxLayout()
+        agree_row.addWidget(self.agree, 0, Qt.AlignTop)
+        agree_row.addWidget(agree_text, 1, Qt.AlignTop)
+        lay.addLayout(agree_row)
+        self.type_label = QLabel(tr("erase.type", model=d.model), wordWrap=True)
+        self.type_label.setTextFormat(Qt.RichText)
+        self.typed = QLineEdit(placeholderText=d.model)
+        self.typed.setEnabled(False)
+        lay.addWidget(self.type_label)
+        lay.addWidget(self.typed)
+        self.map = SurfaceMap()
+        self.map.setMinimumHeight(140)
+        self.map.hide()
+        lay.addWidget(self.map, 1)
+        self.bar = QProgressBar(textVisible=True)
+        self.bar.setRange(0, 1000)
+        self.bar.hide()
+        lay.addWidget(self.bar)
+        self.status = QLabel(objectName="muted", wordWrap=True)
+        lay.addWidget(self.status)
+        foot = QHBoxLayout()
+        self.prepare_btn = QPushButton(tr("erase.prepare"))
+        self.prepare_btn.hide()
+        self.prepare_btn.clicked.connect(self._prepare)
+        self.erase_btn = QPushButton(tr("erase.btn"))
+        self.erase_btn.setEnabled(False)
+        self.erase_btn.setStyleSheet(f"QPushButton {{ background: {c['accent']}; color: white; font-weight: 800; "
+                                     f"border: none; padding: 8px 18px; }} QPushButton:disabled {{ "
+                                     f"background: {c['border']}; color: {c['muted']}; }}")
+        self.erase_btn.clicked.connect(self._confirm)
+        self.stop_btn = QPushButton(tr("disk.surface.stop"))
+        self.stop_btn.hide()
+        self.stop_btn.clicked.connect(lambda: self.worker and self.worker.stop())
+        self.close_btn = QPushButton(tr("common.cancel"))
+        self.close_btn.setDefault(True)  # Enter = Cancelar, nunca Apagar
+        self.close_btn.clicked.connect(self.reject)
+        foot.addWidget(self.prepare_btn)
+        foot.addStretch(1)
+        foot.addWidget(self.erase_btn)
+        foot.addWidget(self.stop_btn)
+        foot.addWidget(self.close_btn)
+        lay.addLayout(foot)
+        self.agree.toggled.connect(self._check)
+        self.typed.textChanged.connect(self._check)
+        run_async(er.disk_info, d.n, on_done=self._loaded, on_error=lambda e: self._loaded(None, str(e)))
+
+    def _loaded(self, info, error=""):
+        try:
+            if info is None:
+                self.contents.setText(tr("erase.error", e=error))
+                return
+            self.info = info
+            vols = info.get("Volumes") or []
+            if vols:
+                rows = "".join(f"<li><b>{v['Letter']}:</b> {v.get('Label') or ''} — "
+                               f"{tr('erase.used', used=human_size(int(v['Size']) - int(v['Free'])), size=human_size(int(v['Size'])))}"
+                               f"</li>" for v in vols)
+                text = tr("erase.contents") + f"<ul>{rows}</ul>"
+            else:
+                text = tr("erase.contents.none")
+            reason = er.blocked_reason(info)
+            if reason:
+                c = theme.current
+                text += f"<br><span style='color:{c['accent']}; font-weight:700'>🔒 {tr(reason)}</span>"
+            self.contents.setText(text)
+            allowed = reason is None
+            self.agree.setEnabled(allowed)
+            self.typed.setEnabled(allowed)
+        except RuntimeError:
+            pass  # janela fechada
+
+    def _check(self, *_):
+        ok = (self.info is not None and er.blocked_reason(self.info) is None and self.agree.isChecked()
+              and self.typed.text().strip() == self.disk.model.strip())
+        self.erase_btn.setEnabled(ok)
+
+    def _confirm(self):
+        box = QMessageBox(self)
+        box.setWindowTitle(APP_NAME)
+        box.setIcon(QMessageBox.Critical)
+        box.setText(tr("erase.final.title", model=self.disk.model))
+        box.setInformativeText(tr("erase.final.text"))
+        yes = box.addButton(tr("erase.final.yes"), QMessageBox.DestructiveRole)
+        no = box.addButton(tr("common.cancel"), QMessageBox.RejectRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        yes.setEnabled(False)
+        remaining = [5]
+
+        def tick():
+            remaining[0] -= 1
+            if remaining[0] <= 0:
+                yes.setText(tr("erase.final.yes"))
+                yes.setEnabled(True)
+                timer.stop()
+            else:
+                yes.setText(f"{tr('erase.final.yes')} ({remaining[0]})")
+
+        timer = QTimer(box)
+        timer.timeout.connect(tick)
+        yes.setText(f"{tr('erase.final.yes')} (5)")
+        timer.start(1000)
+        box.exec()
+        timer.stop()
+        if box.clickedButton() is not yes:
+            return
+        self._start()
+
+    def _start(self):
+        for w in (self.agree, self.typed, self.erase_btn):
+            w.setEnabled(False)
+        self.erase_btn.hide()
+        self.close_btn.setEnabled(False)
+        self.stop_btn.show()
+        self.map.show()
+        self.bar.show()
+        self.status.setText(tr("erase.running"))
+        self.worker = EraseWorker(self.disk.n, self.info["Name"], int(self.info["Size"]))
+        self.worker.progressed.connect(self._progress)
+        self.worker.finished_ok.connect(self._done)
+        self.worker.failed.connect(self._failed)
+        track(self.worker).start()
+
+    def _progress(self, cells, counts, fraction, mb_s):
+        self.map.set_cells(cells)
+        if fraction is not None:
+            self.bar.setValue(int(fraction * 1000))
+            self.status.setText(tr("erase.progress", p=f"{fraction * 100:.1f}", s=f"{mb_s:.0f}"))
+
+    def _done(self, res):
+        self.worker = None
+        self.stop_btn.hide()
+        self.close_btn.setEnabled(True)
+        self.close_btn.setText(tr("common.close"))
+        errors = res["counts"][-1]
+        if res["cancelled"]:
+            self.status.setText(tr("erase.stopped"))
+        elif errors:
+            self.status.setText("✗ " + tr("erase.done.errors", n=errors))
+        else:
+            self.status.setText("✓ " + tr("erase.done", t=f"{res['seconds'] / 60:.0f}", s=f"{res['mb_s']:.0f}"))
+        self.prepare_btn.show()
+
+    def _failed(self, msg):
+        self.worker = None
+        self.stop_btn.hide()
+        self.close_btn.setEnabled(True)
+        self.close_btn.setText(tr("common.close"))
+        self.status.setText(tr("erase.error", e=tr(msg) if msg.startswith("erase.") else msg))
+
+    def _prepare(self):
+        self.prepare_btn.setEnabled(False)
+        self.status.setText(tr("erase.preparing"))
+        run_async(er.prepare, self.disk.n, on_done=lambda letter: self.status.setText("✓ " + tr("erase.prepared", l=letter)),
+                  on_error=lambda e: (self.prepare_btn.setEnabled(True), self.status.setText(tr("erase.error", e=e))))
+
+    def reject(self):
+        if self.worker:  # durante a gravação só dá para sair pelo "Parar"
+            return
         super().reject()
