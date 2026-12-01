@@ -43,6 +43,10 @@ class PerformerSensors
                 "{{\"n\":{0},\"model\":\"{1}\",\"fw\":\"{2}\",\"nvme\":{3},\"ssd\":{4},\"bus\":\"{5}\",\"size\":{6},\"removable\":{7}",
                 s.DriveNumber, Esc(s.Model), Esc(s.Firmware), s.IsNVMe ? "true" : "false", s.IsSSD ? "true" : "false",
                 s.BusType, s.TotalSize, s.IsRemoveableMedia ? "true" : "false");
+            // Velocidade da conexão SATA (150/300/600): um SSD numa porta SATA II fica limitado a ~280 MB/s
+            string link = "";
+            try { if (s.ATAInfo != null) link = s.ATAInfo.TransferMode.ToString().Replace("TransferMode", ""); } catch { }
+            sb.AppendFormat(inv, ",\"link\":\"{0}\"", Esc(link));
             if (m != null)
             {
                 sb.AppendFormat(inv, ",\"temp\":{0},\"temp_warn\":{1},\"temp_crit\":{2},\"life\":{3},\"reads_gb\":{4},\"writes_gb\":{5},\"poh\":{6},\"cycles\":{7},\"attrs\":[",
@@ -125,7 +129,12 @@ class PerformerSensors
         try { hw.Update(); } catch { return; }
         foreach (ISensor s in hw.Sensors)
         {
-            if (s.SensorType != SensorType.Temperature && s.SensorType != SensorType.Fan) continue;
+            // Placas de vídeo (NVIDIA, AMD ou Intel): também carga, clock e consumo
+            bool gpu = hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuAmd
+                       || hw.HardwareType == HardwareType.GpuIntel;
+            bool extra = gpu && (s.SensorType == SensorType.Load || s.SensorType == SensorType.Clock
+                                 || s.SensorType == SensorType.Power);
+            if (s.SensorType != SensorType.Temperature && s.SensorType != SensorType.Fan && !extra) continue;
             if (!s.Value.HasValue || float.IsNaN(s.Value.Value) || float.IsInfinity(s.Value.Value)) continue;
             if (!first) sb.Append(",");
             first = false;

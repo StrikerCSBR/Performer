@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (
 
 from performer import APP_NAME, __version__
 from performer.core.i18n import LANG_NAMES, i18n, tr
-from performer.core.settings import LANGUAGES, THEMES
+from performer.core import admin
+from performer.core.settings import LANGUAGES, TEXT_SIZES, THEMES, UI_MODES
 
 
 class BasePage(QWidget):
@@ -76,6 +77,7 @@ class SettingsPage(BasePage):
     theme_changed = Signal(str)
     language_changed = Signal(str)
     check_updates = Signal()
+    tour_requested = Signal()
 
     def __init__(self, settings):
         super().__init__("settings")
@@ -98,6 +100,36 @@ class SettingsPage(BasePage):
         form.addRow(self.lang_label, self.lang_combo)
         lay.addLayout(form)
         self.body.addWidget(frame)
+        self.body.addSpacing(12)
+
+        # --- Facilidade de uso
+        easy, elay = card()
+        self.easy_title = QLabel(objectName="cardTitle")
+        elay.addWidget(self.easy_title)
+        eform = QFormLayout()
+        eform.setHorizontalSpacing(24)
+        eform.setVerticalSpacing(12)
+        self.mode_label, self.size_label = QLabel(), QLabel()
+        self.mode_combo, self.size_combo = QComboBox(), QComboBox()
+        for combo in (self.mode_combo, self.size_combo):
+            combo.setMaximumWidth(280)
+        eform.addRow(self.mode_label, self.mode_combo)
+        eform.addRow(self.size_label, self.size_combo)
+        elay.addLayout(eform)
+        self.mode_hint = QLabel(objectName="muted", wordWrap=True)
+        elay.addWidget(self.mode_hint)
+        self.always_admin = QCheckBox()
+        self.always_admin.setChecked(settings.always_admin)
+        self.always_admin.toggled.connect(self._always_admin)
+        self.always_hint = QLabel(objectName="muted", wordWrap=True)
+        elay.addWidget(self.always_admin)
+        elay.addWidget(self.always_hint)
+        self.tour_btn = QPushButton()
+        self.tour_btn.clicked.connect(self.tour_requested.emit)
+        elay.addWidget(self.tour_btn, 0, Qt.AlignLeft)
+        self.mode_combo.currentIndexChanged.connect(self._mode_changed)
+        self.size_combo.currentIndexChanged.connect(self._size_changed)
+        self.body.addWidget(easy)
         self.body.addSpacing(12)
 
         upd, ulay = card()
@@ -132,6 +164,28 @@ class SettingsPage(BasePage):
             lambda: self.language_changed.emit(self.lang_combo.currentData()))
         self._retranslate()
 
+    def _mode_changed(self):
+        from performer.ui.ux import mode
+        value = self.mode_combo.currentData()
+        if value:
+            self.settings.ui_mode = value
+            mode.set_advanced(value == "advanced")
+
+    def _size_changed(self):
+        from PySide6.QtWidgets import QApplication
+
+        from performer.ui import theme
+        value = self.size_combo.currentData()
+        if value and value != self.settings.text_size:
+            self.settings.text_size = value
+            theme.set_text_size(QApplication.instance(), value)
+
+    def _always_admin(self, on: bool):
+        self.settings.always_admin = on
+        if on and not admin.is_admin():
+            from performer.ui.ux import toast
+            toast(self, tr("set.always_admin.next"), "info")
+
     def set_update_status(self, key: str, **kwargs):
         # Guarda a chave (não o texto) para traduzir de novo se o idioma mudar
         self._upd_status = (key, kwargs)
@@ -157,3 +211,18 @@ class SettingsPage(BasePage):
             self.theme_combo.addItem(tr(f"set.theme.{theme}"), theme)
         self.theme_combo.setCurrentIndex(THEMES.index(self.settings.theme))
         self.theme_combo.blockSignals(False)
+        self.easy_title.setText(tr("set.easy"))
+        self.mode_label.setText(tr("set.mode"))
+        self.size_label.setText(tr("set.text"))
+        self.mode_hint.setText(tr("set.mode.hint"))
+        self.always_admin.setText(tr("set.always_admin"))
+        self.always_hint.setText(tr("set.always_admin.hint"))
+        self.tour_btn.setText(tr("set.tour"))
+        for combo, values, prefix, current in ((self.mode_combo, UI_MODES, "set.mode.", self.settings.ui_mode),
+                                               (self.size_combo, TEXT_SIZES, "set.text.", self.settings.text_size)):
+            combo.blockSignals(True)
+            combo.clear()
+            for v in values:
+                combo.addItem(tr(prefix + v), v)
+            combo.setCurrentIndex(values.index(current))
+            combo.blockSignals(False)

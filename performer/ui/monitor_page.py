@@ -99,6 +99,23 @@ class MonitorWorker(QThread):
                 self.msleep(50)
 
 
+def gpu_detail(g: dict) -> str:
+    """'60 °C · 52 W · 1807 MHz<br>Memória de vídeo: 2.1 / 12 GB' — só com o que a placa informa."""
+    parts = []
+    if g.get("temp") is not None:
+        parts.append(f"{g['temp']:.0f} °C")
+    if g.get("power") is not None:
+        parts.append(f"{g['power']:.0f} W")
+    if g.get("clock") is not None:
+        parts.append(f"{g['clock']:.0f} MHz")
+    used, total = g.get("vram_used"), g.get("vram_total")
+    if g.get("shared"):
+        vram = tr("mon.gpu.shared", used=f"{(used or 0) / 1024:.1f}")
+    else:
+        vram = f"{(used or 0) / 1024:.1f} / {(total or 0) / 1024:.0f} GB"
+    return (" · ".join(parts) + "<br>" if parts else "") + tr("mon.gpu.vram", vram=vram)
+
+
 class MonitorPage(BasePage):
     def __init__(self):
         super().__init__("monitor")
@@ -165,6 +182,10 @@ class MonitorPage(BasePage):
         self.body.addLayout(bottom, 1)
         self.gpu_idle_hot = 0
         self.reader = sens.SensorReader()
+        # Monitor compacto (overlay) — abre a janelinha de configuração
+        self.overlay_btn = QPushButton(objectName="primary")
+        self.overlay_btn.clicked.connect(lambda: self.window().open_overlay())
+        self.body.insertWidget(2, self.overlay_btn, 0, Qt.AlignLeft)
         self._retranslate()
 
     # Só coleta com a aba visível: o Monitor não pesa no PC quando você não está olhando
@@ -196,13 +217,16 @@ class MonitorPage(BasePage):
 
         g = d.get("gpu")
         if g:
-            self.gpu.value.setText(f"{g['util']:.0f}%")
-            vram = f"{(g['vram_used'] or 0) / 1024:.1f} / {(g['vram_total'] or 0) / 1024:.0f} GB"
-            self.gpu.detail.setText(tr("mon.gpu.detail", temp=f"{g['temp']:.0f}", power=f"{g['power']:.0f}",
-                                       clock=f"{g['clock']:.0f}", vram=vram))
-            self.gpu.chart.push(g["util"])
-            # Dica: placa no clock máximo mesmo parada (desperdício de energia e calor)
-            idle_hot = (g["util"] or 0) < 15 and (g["clock"] or 0) > 1500
+            extras = sens.gpu_extras(self.reader.latest)
+            for k in ("temp", "power", "clock", "util"):
+                if g.get(k) is None and extras.get(k) is not None:
+                    g[k] = extras[k]
+            self.gpu.value.setText(f"{g['util']:.0f}%" if g.get("util") is not None else "—")
+            self.gpu.detail.setText(gpu_detail(g))
+            self.gpu.chart.push(g.get("util") or 0)
+            # Dica (NVIDIA): placa no clock máximo mesmo parada (desperdício de energia e calor)
+            idle_hot = (g.get("vendor") == "nvidia" and (g.get("util") or 0) < 15
+                        and (g.get("clock") or 0) > 1500)
             self.gpu_idle_hot = self.gpu_idle_hot + 1 if idle_hot else 0
             self.hint.setVisible(self.gpu_idle_hot >= 10)
         else:
@@ -334,6 +358,7 @@ class MonitorPage(BasePage):
         self.temps.title.setText(tr("mon.temps"))
         self.procs_title.setText(tr("mon.procs"))
         self.sensors_title.setText(tr("mon.sensors"))
+        self.overlay_btn.setText("🖥  " + tr("ovl.open"))
         self._update_advanced()
         self.procs.setHorizontalHeaderLabels([tr("mon.col.proc"), tr("mon.col.cpu"), tr("mon.col.ram")])
         self.hint.setText(tr("mon.gpu.idle_hint"))

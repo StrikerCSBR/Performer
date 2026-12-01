@@ -4,11 +4,12 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QTranslator
+from PySide6.QtCore import QLibraryInfo, QTimer, QTranslator
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication
 
 from performer import APP_NAME, ORG_NAME, __version__
+from performer.core import admin
 from performer.core.i18n import i18n
 from performer.core.settings import Settings
 from performer.core.tasks import wait_all
@@ -80,6 +81,14 @@ def main() -> int:
 
     settings = Settings()
     i18n.lang = settings.language
+    # "Sempre abrir com permissão total": pede o UAC uma vez e abre já como administrador.
+    # Se a pessoa recusar, segue normalmente (sem permissão).
+    if settings.always_admin and not admin.is_admin() and "--no-elevate" not in sys.argv:
+        if admin.relaunch_as_admin():
+            return 0
+    from performer.ui.ux import mode
+    mode.advanced = settings.ui_mode == "advanced"
+    theme.scale = theme.SCALES.get(settings.text_size, 1.0)
 
     # Botões padrão do Qt (Sim/Não, OK, Cancelar) no idioma escolhido
     translator = QTranslator(app)
@@ -103,6 +112,8 @@ def main() -> int:
 
     window = MainWindow(settings, change_theme)
     window.show()
+    if not settings.tour_done:
+        QTimer.singleShot(400, window.show_tour)
     code = app.exec()
     # Tarefas em segundo plano (ex.: leitura de programas) podem estar no meio do caminho ao fechar.
     # Espera um pouco; se alguma demorar (ex.: consulta ao Windows Update), encerra direto, sem

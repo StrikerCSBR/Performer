@@ -1,4 +1,6 @@
 """Temas claro e escuro. Cores definidas uma única vez como tokens."""
+import re
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
 
@@ -117,6 +119,25 @@ def stylesheet(c: dict) -> str:
         width: 16px; height: 16px; border-radius: 4px; border: 1px solid {c['muted']}; background: {c['bg']}; }}
     QCheckBox::indicator:checked, QListWidget::indicator:checked, QTableView::indicator:checked,
     QTreeWidget::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']}; }}
+    QRadioButton {{ spacing: 8px; background: transparent; }}
+    QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 8px; border: 1px solid {c['muted']};
+                               background: {c['bg']}; }}
+    QRadioButton::indicator:checked {{ background: {c['accent']}; border: 3px solid {c['bg']};
+                                       outline: none; }}
+    QRadioButton::indicator:checked:!disabled {{ border: 1px solid {c['accent']};
+                                                 background: qradialgradient(cx:0.5, cy:0.5, radius:0.5,
+                                                 fx:0.5, fy:0.5, stop:0 {c['accent']}, stop:0.55 {c['accent']},
+                                                 stop:0.6 {c['bg']}, stop:1 {c['bg']}); }}
+    QRadioButton:disabled {{ color: {c['muted']}; }}
+    QSlider::groove:horizontal {{ height: 4px; background: {c['border']}; border-radius: 2px; }}
+    QSlider::handle:horizontal {{ width: 14px; margin: -6px 0; border-radius: 7px; background: {c['accent']}; }}
+    QPushButton#chip {{ border-radius: 14px; padding: 5px 14px; color: {c['muted']}; }}
+    QPushButton#chip:checked {{ background: {c['accent']}; color: {c['accent_text']}; border-color: {c['accent']};
+                                font-weight: 600; }}
+    #tile {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 10px; }}
+    #tile QLabel {{ background: transparent; }}
+    #heroOk {{ font-size: 16pt; font-weight: 700; color: {c['ok']}; }}
+    #heroWarn {{ font-size: 16pt; font-weight: 700; color: {c['warn']}; }}
     QTreeWidget::indicator:indeterminate {{ background: {c['surface_hover']}; border-color: {c['accent']}; }}
     QTreeWidget::indicator:disabled {{ background: {c['surface']}; border: 1px dashed {c['border']}; }}
     QTreeWidget {{ background: {c['surface']}; alternate-background-color: {c['bg']};
@@ -151,10 +172,27 @@ def stylesheet(c: dict) -> str:
 
 
 current = DARK  # paleta em uso, para widgets que pintam cores próprias
+SCALES = {"normal": 1.0, "large": 1.15, "xlarge": 1.3}
+scale = 1.0  # tamanho do texto escolhido em Configurações
+_last = "system"
+
+
+def scaled(css: str, factor: float) -> str:
+    """Multiplica todos os tamanhos de fonte (em pt) da folha de estilo."""
+    if factor == 1.0:
+        return css
+    return re.sub(r"(\d+(?:\.\d+)?)pt", lambda m: f"{float(m.group(1)) * factor:.1f}pt", css)
+
+
+def set_text_size(app, size: str):
+    global scale
+    scale = SCALES.get(size, 1.0)
+    apply(app, _last)
 
 
 def apply(app, theme: str):
-    global current
+    global current, _last
+    _last = theme
     c = current = resolve(theme)
     pal = QPalette()
     for role, key in (
@@ -166,4 +204,4 @@ def apply(app, theme: str):
     ):
         pal.setColor(role, QColor(c[key]))
     app.setPalette(pal)
-    app.setStyleSheet(stylesheet(c))
+    app.setStyleSheet(scaled(stylesheet(c), scale))

@@ -16,6 +16,7 @@ from performer.core.i18n import i18n, tr
 from performer.core.tasks import run_async
 from performer.ui import theme
 from performer.ui.pages import BasePage
+from performer.ui.ux import toast
 from performer.ui.programs_page import fold
 
 COLUMNS = 3
@@ -520,6 +521,7 @@ class ModesPage(BasePage):
         if problems:
             QMessageBox.warning(self, APP_NAME, tr("modes.partial", e="\n".join(problems)))
         self.status.setText(tr("modes.done"))
+        toast(self, tr("modes.done"))
 
     # ------------------------------------------------------------ voltar ao normal
 
@@ -560,6 +562,7 @@ class ModesPage(BasePage):
         if problems:
             QMessageBox.warning(self, APP_NAME, tr("modes.partial", e="\n".join(problems)))
         self.status.setText(tr("modes.restored"))
+        toast(self, tr("modes.restored"))
 
     def _failed(self, exc):
         self._set_busy(False)

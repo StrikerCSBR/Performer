@@ -9,8 +9,9 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QDesktopServices, QIcon
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QComboBox, QFileIconProvider, QFrame, QHBoxLayout, QHeaderView,
-    QLabel, QLineEdit, QMenu, QMessageBox, QProgressBar, QPushButton, QTableView, QVBoxLayout,
+    QAbstractItemView, QApplication, QFileIconProvider, QFrame, QHBoxLayout, QHeaderView,
+    QButtonGroup, QLabel, QLineEdit, QMenu, QMessageBox, QProgressBar, QPushButton, QTableView, QVBoxLayout,
+    QWidget,
 )
 
 from performer import APP_NAME
@@ -63,6 +64,42 @@ def pkey(p: prog.Program) -> tuple:
 
 def removable(p: prog.Program) -> bool:
     return p.can_uninstall or p.broken
+
+
+class FilterChips(QWidget):
+    """Filtros como botões visíveis (no lugar de uma caixa de seleção): um clique e pronto."""
+    currentIndexChanged = Signal(int)
+
+    def __init__(self, keys):
+        super().__init__()
+        self.keys = list(keys)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        for i, _ in enumerate(self.keys):
+            b = QPushButton(objectName="chip", checkable=True)
+            self.group.addButton(b, i)
+            lay.addWidget(b)
+        lay.addStretch(1)
+        self.group.button(0).setChecked(True)
+        self.group.idClicked.connect(self.currentIndexChanged.emit)
+
+    def currentIndex(self) -> int:
+        return max(0, self.group.checkedId())
+
+    def currentData(self):
+        return self.keys[self.currentIndex()]
+
+    def setCurrentIndex(self, i: int):
+        if i != self.currentIndex():
+            self.group.button(i).setChecked(True)
+            self.currentIndexChanged.emit(i)
+
+    def set_labels(self, labels):
+        for i, text in enumerate(labels):
+            self.group.button(i).setText(text)
 
 
 class ProgramsModel(QAbstractTableModel):
@@ -289,13 +326,13 @@ class ProgramsPage(BasePage):
 
         bar = QHBoxLayout()
         self.search = QLineEdit(clearButtonEnabled=True)
-        self.kind = QComboBox()
-        self.kind.setFixedWidth(250)
+        self.kind = FilterChips(FILTERS)
         self.refresh_btn = QPushButton()
         bar.addWidget(self.search, 1)
-        bar.addWidget(self.kind)
         bar.addWidget(self.refresh_btn)
         self.body.addLayout(bar)
+        self.body.addSpacing(8)
+        self.body.addWidget(self.kind)
         self.body.addSpacing(8)
 
         # Aviso de recomendações
@@ -304,7 +341,7 @@ class ProgramsPage(BasePage):
         blay.setContentsMargins(14, 10, 10, 10)
         self.banner_text = QLabel(wordWrap=True)
         self.banner_btn = QPushButton()
-        self.banner_btn.clicked.connect(lambda: self.kind.setCurrentIndex(FILTERS.index("safe")))
+        self.banner_btn.clicked.connect(self._banner_action)
         blay.addWidget(self.banner_text, 1)
         blay.addWidget(self.banner_btn)
         self.banner.hide()
@@ -457,14 +494,7 @@ class ProgramsPage(BasePage):
         self.stop_btn.setText(tr("prog.batch.stop"))
         self.stop_btn.setToolTip(tr("prog.batch.stop.tip"))
         self.progress_hint.setText(tr("prog.waiting.hint"))
-        self.banner_btn.setText(tr("prog.banner.show"))
-        current = self.kind.currentData() or "all"
-        self.kind.blockSignals(True)
-        self.kind.clear()
-        for k in FILTERS:
-            self.kind.addItem(tr(f"prog.filter.{k}"), k)
-        self.kind.setCurrentIndex(FILTERS.index(current))
-        self.kind.blockSignals(False)
+        self.kind.set_labels([tr(f"prog.filter.{k}") for k in FILTERS])
         self.model.headerDataChanged.emit(Qt.Horizontal, 0, len(COLUMNS) - 1)
         if self.model.items:
             self.model.dataChanged.emit(self.model.index(0, 0),
@@ -492,8 +522,25 @@ class ProgramsPage(BasePage):
             counts[p.advice.level] += 1
         self.banner_text.setText(tr("prog.banner", safe=counts["safe"], opt=counts["optional"],
                                     keep=counts["keep"]))
+        self.banner_counts = counts
+        self.banner_btn.setText(tr("prog.banner.mark", n=counts["safe"]) if counts["safe"]
+                                else tr("prog.banner.see_opt", n=counts["optional"]))
+        self.banner_btn.setVisible(bool(counts["safe"] or counts["optional"]))
         self.banner.setVisible(bool(self.model.items) and self.kind.currentData() not in ADVICE_ORDER
                                and not self.batch)
+
+    def show_filter(self, kind: str):
+        """Abre a lista já filtrada (usado pelo Início)."""
+        if kind in FILTERS:
+            self.kind.setCurrentIndex(FILTERS.index(kind))
+
+    def _banner_action(self):
+        counts = getattr(self, "banner_counts", {})
+        if counts.get("safe"):
+            self.show_filter("safe")
+            self.model.set_checked([p for p in self.model.items if p.advice.level == "safe"], True)
+        else:
+            self.show_filter("optional")
 
     def selected_items(self) -> list[prog.Program]:
         rows = self.table.selectionModel().selectedRows()

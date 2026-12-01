@@ -293,9 +293,14 @@ class HardwarePage(BasePage):
     def _gpu_status(self, gpu) -> tuple[str, str, str]:
         """(texto, cor, link) da comparação com o driver mais recente da NVIDIA."""
         res = self.nvidia.get(gpu.get("PnpId"))
+        pnp = (gpu.get("PnpId") or "").upper()
         if res is None:
-            if "VEN_10DE" in (gpu.get("PnpId") or "").upper():
+            if "VEN_10DE" in pnp:
                 return tr("hw.nv.checking"), "muted", ""
+            if "VEN_1002" in pnp:
+                return tr("hw.gpu.amd"), "muted", "https://www.amd.com/en/support/download/drivers.html"
+            if "VEN_8086" in pnp:
+                return tr("hw.gpu.intel"), "muted", "https://www.intel.com/content/www/us/en/support/detect.html"
             return tr("hw.gpu.other"), "muted", ""
         if isinstance(res, Exception):
             return tr("hw.nv.fail"), "muted", "https://www.nvidia.com/drivers"
@@ -325,7 +330,8 @@ class HardwarePage(BasePage):
         ]))
         for gpu in inv.get("Gpus") or []:
             text, color, link = self._gpu_status(gpu)
-            local = hw.nvidia_version(gpu.get("Driver") or "") or gpu.get("Driver")
+            is_nv = "VEN_10DE" in (gpu.get("PnpId") or "").upper()
+            local = (hw.nvidia_version(gpu.get("Driver") or "") if is_nv else "") or gpu.get("Driver")
             status = QWidget(objectName="cardRow")
             slay = QHBoxLayout(status)
             slay.setContentsMargins(0, 6, 0, 0)
@@ -333,7 +339,7 @@ class HardwarePage(BasePage):
             lbl.setStyleSheet(f"color: {theme.current[color]}; font-weight: 600;")
             slay.addWidget(lbl, 1)
             if link:
-                b = QPushButton(tr("hw.nv.open"))
+                b = QPushButton(tr("hw.nv.open") if is_nv else tr("hw.gpu.open"))
                 b.clicked.connect(lambda _=False, u=link: QDesktopServices.openUrl(QUrl(u)))
                 slay.addWidget(b)
             rows = [(tr("hw.model"), gpu["Name"])]

@@ -141,3 +141,33 @@ def advanced_state() -> str:
     if pawnio_installed():
         return "ok" if admin.is_admin() else "need_admin"
     return "need_driver"
+
+
+GPU_KINDS = ("GpuNvidia", "GpuAmd", "GpuIntel")
+
+
+def gpu_extras(readings: list[dict]) -> dict:
+    """Temperatura, clock e consumo da placa de vídeo principal (NVIDIA, AMD ou Intel), quando o leitor tem."""
+    gpus = {}
+    for r in readings:
+        if r.get("kind") in GPU_KINDS and r.get("value") is not None:
+            gpus.setdefault(r.get("hw"), []).append(r)
+    if not gpus:
+        return {}
+    # Placa principal: a dedicada (NVIDIA/AMD) antes da integrada (Intel), se houver as duas
+    name = sorted(gpus, key=lambda n: (gpus[n][0]["kind"] == "GpuIntel", n))[0]
+    rows = gpus[name]
+
+    def pick(kind, prefer):
+        values = [r for r in rows if r["type"] == kind and r["value"] > 0]
+        for p in prefer:
+            for r in values:
+                if r["sensor"] == p:
+                    return r["value"]
+        return max((r["value"] for r in values), default=None)
+
+    return {"temp": pick("Temperature", ("GPU Core",)),
+            "clock": pick("Clock", ("GPU Core",)),
+            "power": pick("Power", ("GPU Package", "GPU Total", "GPU Core", "GPU Power")),
+            "util": pick("Load", ("GPU Core", "D3D 3D")),
+            "name": name}

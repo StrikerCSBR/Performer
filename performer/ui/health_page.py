@@ -14,6 +14,7 @@ from performer.core.tasks import run_async, track
 from performer.ui import theme
 from performer.ui.disks_card import DisksCard
 from performer.ui.pages import BasePage
+from performer.ui.ux import mode
 from performer.ui.programs_page import human_size
 
 ICON = {"ok": "✓", "warn": "⚠", "bad": "✗", "info": "•"}
@@ -137,6 +138,9 @@ class HealthPage(BasePage):
         rlay.addWidget(self.log)
         col.addWidget(self.rep_card)
         col.addStretch()
+        self.step_row = row
+        mode.changed.connect(self._apply_mode)
+        self._apply_mode()
 
         self._retranslate()
 
@@ -304,6 +308,15 @@ class HealthPage(BasePage):
         self.progress.hide()
         self._update_admin()
         self.reload()
+
+    def _apply_mode(self):
+        """Simples: só a verificação completa (recomendada). Avançado: cada reparo e o registro técnico."""
+        adv = mode.advanced
+        for b in self.step_btns.values():
+            b.setVisible(adv)
+        self.log_btn.setVisible(adv)
+        if not adv:
+            self.log_btn.setChecked(False)
 
     def is_working(self) -> bool:
         return bool(self.worker and self.worker.isRunning())

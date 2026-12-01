@@ -12,6 +12,7 @@ from performer.core.i18n import tr
 from performer.core.tasks import run_async, track
 from performer.ui import theme
 from performer.ui.pages import BasePage
+from performer.ui.ux import toast
 from performer.ui.programs_page import human_size
 
 
@@ -234,7 +235,9 @@ class CleanupPage(BasePage):
         msg = tr("clean.done", size=human_size(self.freed_total))
         if self.skipped_total:
             msg += "\n\n" + tr("clean.skipped", n=self.skipped_total)
-        QMessageBox.information(self, APP_NAME, msg)
+            QMessageBox.information(self, APP_NAME, msg)
+        else:
+            toast(self, msg)
         self.reload()
 
     def is_working(self) -> bool:

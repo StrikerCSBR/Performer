@@ -10,10 +10,12 @@ from PySide6.QtWidgets import (
 from performer import APP_NAME
 from performer.core import admin
 from performer.core import disks as dk
+from performer.core import speed as sp
 from performer.core.i18n import tr
 from performer.core.tasks import run_async, track
 from performer.ui import theme
 from performer.ui.programs_page import fixed_rows, human_size
+from performer.ui.ux import mode
 
 STATUS_COLOR = {"good": "ok", "caution": "warn", "bad": "accent", "unknown": "muted"}
 NOTE_ICON = {"bad": "✗", "warn": "⚠", "info": "•"}
@@ -65,6 +67,7 @@ class DisksCard(QFrame):
         self.grid.setColumnStretch(1, 1)
         lay.addLayout(self.grid)
         self._rows: list[QWidget] = []
+        mode.changed.connect(lambda: self.loaded and self._render())
         self.retranslate()
 
     def ensure_loaded(self):
@@ -120,9 +123,13 @@ class DisksCard(QFrame):
             bl = QVBoxLayout(btns)
             bl.setContentsMargins(0, 0, 0, 0)
             smart = QPushButton(tr("disk.smart"))
+            smart.setVisible(mode.advanced)
             smart.clicked.connect(lambda _=False, disk=d: SmartDialog(self, disk).exec())
             surf = QPushButton(tr("disk.surface"))
             surf.clicked.connect(lambda _=False, disk=d: SurfaceDialog(self, disk).exec())
+            spd = QPushButton(tr("speed.btn"))
+            spd.clicked.connect(lambda _=False, disk=d: SpeedDialog(self, disk).exec())
+            bl.addWidget(spd)
             bl.addWidget(smart)
             bl.addWidget(surf)
             bl.addStretch(1)
@@ -486,4 +493,180 @@ class SurfaceDialog(QDialog):
         if self.worker:
             self.worker.stop()
             self.worker.wait(5000)
+        super().reject()
+
+
+class SpeedWorker(QThread):
+    progressed = Signal(str, float)
+    finished_ok = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, letter, raw_disk):
+        super().__init__()
+        self.letter, self.raw_disk = letter, raw_disk
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        try:
+            res = sp.measure(self.letter, lambda ph, v: self.progressed.emit(ph, float(v)),
+                             cancelled=lambda: self._stop, raw_disk=self.raw_disk)
+            self.finished_ok.emit(res)
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
+
+
+class SpeedDialog(QDialog):
+    """Velocidade medida como os fabricantes medem, comparada com o anunciado (ou com a categoria)."""
+
+    def __init__(self, parent, d: dk.Disk):
+        super().__init__(parent)
+        self.disk = d
+        self.ref = sp.reference(d)
+        self.worker = None
+        self.setWindowTitle(tr("speed.title", model=d.model))
+        self.setMinimumWidth(680)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        link = f" · {d.link.replace('Sata', 'SATA ')}" if getattr(d, "link", "") else ""
+        lay.addWidget(QLabel(f"<b>{d.model}</b> · {human_size(d.size)} · {tr(f'disk.kind.{d.kind}')}{link}"))
+        lay.addWidget(QLabel(tr("speed.desc"), objectName="muted", wordWrap=True))
+        ref = QLabel(wordWrap=True)
+        ref.setTextFormat(Qt.RichText)
+        if self.ref.source == "spec":
+            ref.setText("📋 " + tr("speed.ref.spec", name=self.ref.label, r=self.ref.read, w=self.ref.write))
+        else:
+            ref.setText("📋 " + tr("speed.ref.category", kind=tr(f"disk.kind.{d.kind}"), low=self.ref.read,
+                                   top=self.ref.top))
+        lay.addWidget(ref)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr("speed.where")))
+        self.vol = QComboBox()
+        self.vol.setEnabled(False)
+        row.addWidget(self.vol)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.note = QLabel(tr("disk.write.loading"), objectName="muted", wordWrap=True)
+        lay.addWidget(self.note)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        self.bars, self.values = {}, {}
+        for r, key in enumerate(("read", "write")):
+            grid.addWidget(QLabel(f"<b>{tr(f'speed.{key}')}</b>"), r, 0)
+            bar = QProgressBar(textVisible=False)
+            bar.setRange(0, 1000)
+            bar.setFixedHeight(14)
+            self.bars[key] = bar
+            val = QLabel("—")
+            val.setMinimumWidth(260)
+            self.values[key] = val
+            grid.addWidget(bar, r, 1)
+            grid.addWidget(val, r, 2)
+        grid.setColumnStretch(1, 1)
+        lay.addLayout(grid)
+        self.verdict = QLabel(wordWrap=True)
+        self.verdict.setTextFormat(Qt.RichText)
+        lay.addWidget(self.verdict)
+        self.status = QLabel(objectName="muted", wordWrap=True)
+        lay.addWidget(self.status)
+        foot = QHBoxLayout()
+        self.start_btn = QPushButton(tr("speed.start"), objectName="primary")
+        self.start_btn.setEnabled(False)
+        self.start_btn.clicked.connect(self._start)
+        self.stop_btn = QPushButton(tr("disk.surface.stop"))
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.clicked.connect(lambda: self.worker and self.worker.stop())
+        close = QPushButton(tr("common.close"))
+        close.clicked.connect(self.reject)
+        foot.addStretch(1)
+        for b in (self.start_btn, self.stop_btn, close):
+            foot.addWidget(b)
+        lay.addLayout(foot)
+        run_async(dk.volumes_of, d.n, on_done=self._volumes, on_error=lambda _e: self._volumes([]))
+
+    def _volumes(self, vols):
+        try:
+            ok = [v for v in vols if v["free"] > dk.FREE_MARGIN + sp.TEST_SIZE]
+            for v in ok:
+                self.vol.addItem(tr("disk.write.vol", l=v["letter"], free=human_size(v["free"])), v)
+            self.vol.setEnabled(bool(ok))
+            self.start_btn.setEnabled(bool(ok))
+            self.note.setText(tr("speed.note") if ok else
+                              (tr("disk.write.no_space") if vols else tr("disk.write.no_volume")))
+        except RuntimeError:
+            pass  # janela já fechada
+
+    def _expected(self, key) -> float:
+        limit = self.ref.link_limit
+        value = self.ref.read if key == "read" else self.ref.write
+        return min(value, limit) if limit else value
+
+    def _start(self):
+        v = self.vol.currentData()
+        if not v:
+            return
+        for key in ("read", "write"):
+            self.bars[key].setValue(0)
+            self.values[key].setText("—")
+        self.verdict.clear()
+        raw = self.disk.n if not self.disk.ssd else None
+        self.worker = SpeedWorker(v["letter"], raw)
+        self.worker.progressed.connect(self._progress)
+        self.worker.finished_ok.connect(self._done)
+        self.worker.failed.connect(lambda e: (self._idle(), self.status.setText(tr("disk.surface.failed", e=e))))
+        self.start_btn.setEnabled(False)
+        self.vol.setEnabled(False)
+        self.stop_btn.setEnabled(True)
+        track(self.worker).start()
+
+    def _scale(self) -> float:
+        top = self.ref.top if self.ref.source == "category" else max(self.ref.read, self.ref.write)
+        return max(top, 1) * 1.25
+
+    def _progress(self, phase, value):
+        if phase == "prepare":
+            self.status.setText(tr("speed.preparing", p=f"{value * 100:.0f}"))
+            return
+        self.status.setText(tr(f"speed.measuring.{phase}"))
+        self.bars[phase].setValue(int(min(1.0, value / self._scale()) * 1000))
+        self.values[phase].setText(f"{value:,.0f} MB/s".replace(",", "."))
+
+    def _done(self, res):
+        self._idle()
+        if not res:
+            self.status.setText(tr("disk.surface.stopped"))
+            return
+        vol = self.vol.currentData() or {}
+        free_pct = 100 * vol.get("free", 0) / self.disk.size if self.disk.size else None
+        v = sp.compare(self.disk, self.ref, res, free_pct)
+        c = theme.current
+        for key, pct in (("read", v.read_pct), ("write", v.write_pct)):
+            mb = res[key]
+            self.bars[key].setValue(int(min(1.0, mb / self._scale()) * 1000))
+            text = f"<b>{mb:,.0f} MB/s</b>".replace(",", ".")
+            if self.ref.source == "spec":
+                text += " — " + tr("speed.pct", p=f"{pct:.0f}")
+            self.values[key].setTextFormat(Qt.RichText)
+            self.values[key].setText(text)
+        color = c[{"ok": "ok", "warn": "warn", "bad": "accent"}[v.level]]
+        head = tr(f"speed.verdict.{v.level}.{self.ref.source}")
+        html = f"<span style='color:{color}; font-weight:700; font-size:12pt'>{head}</span>"
+        for key, values in v.reasons:
+            html += f"<br>• {tr(key, **values)}"
+        self.verdict.setText(html)
+        self.status.setText(tr("speed.done"))
+
+    def _idle(self):
+        self.start_btn.setEnabled(self.vol.count() > 0)
+        self.vol.setEnabled(self.vol.count() > 0)
+        self.stop_btn.setEnabled(False)
+        self.worker = None
+
+    def reject(self):
+        if self.worker:
+            self.worker.stop()
+            self.worker.wait(10000)
         super().reject()

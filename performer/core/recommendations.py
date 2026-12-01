@@ -79,6 +79,10 @@ STORE = {
     "Microsoft.XboxIdentityProvider": _GAMES,
     "NVIDIACorp.NVIDIAControlPanel": _a(KEEP, "Painel de controle do driver da placa de vídeo NVIDIA.",
                                         "NVIDIA graphics driver control panel."),
+    "AppUp.IntelGraphicsExperience": _a(KEEP, "Painel de controle do vídeo Intel (resolução, cores, energia).",
+                                        "Intel graphics control panel (resolution, colors, power)."),
+    "AdvancedMicroDevicesInc-2.AMDRadeonSoftware": _a(KEEP, "Painel de controle da placa de vídeo AMD.",
+                                                      "AMD graphics card control panel."),
     "Microsoft.Office.ActionsServer": _OFFICE,
     "Microsoft.OfficePushNotificationUtility": _OFFICE,
     # Pode remover: pré-instalados que quase ninguém usa
@@ -162,6 +166,14 @@ DESKTOP_KEEP = [
     (re.compile(r"^microsoft edge$|update health tools|^fotos$|^photos$", re.I), _SYSTEM),
 ]
 
+# Atualizadores/painéis extras das placas de vídeo (qualquer marca): o driver funciona sem eles.
+# Vêm antes da regra de drivers ("Intel(R) Driver & Support Assistant" tem "driver" no nome).
+GPU_TOOLS = (re.compile(r"^nvidia app\b|geforce experience|driver (&|and) support assistant|^amd adrenalin", re.I),
+             _a(OPTIONAL, "Atualizador e painel extra da placa de vídeo. Ajuda a manter o driver em dia e a gravar "
+                          "jogos; o vídeo funciona sem ele. Remova se não usa.",
+                "Extra updater and panel for the graphics card. Helps keep the driver current and record games; "
+                "video works without it. Remove if you don't use it."))
+
 DESKTOP_SPECIFIC = [
     (re.compile(r"assistente de instala[cç][aã]o do windows|windows 11 installation assistant", re.I),
      _a(SAFE, "Só serve para atualizar para o Windows 11 — você já está nele.",
@@ -195,6 +207,8 @@ def advise(kind: str, ident: str, name: str) -> Advice:
             if ident.startswith(prefix):
                 return advice
         return GENERIC
+    if GPU_TOOLS[0].search(name):
+        return GPU_TOOLS[1]
     for pattern, advice in DESKTOP_KEEP:
         if pattern.search(name):
             return advice

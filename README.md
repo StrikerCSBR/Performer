@@ -17,15 +17,16 @@ O Performer verifica sozinho se há uma versão nova ao abrir e atualiza com um 
 
 | Aba | Recursos |
 |---|---|
+| **Início** | Resumo do PC em segundos: cada ponto de atenção com um botão que leva direto à solução |
 | **Programas** | Lista completa (tradicionais e Microsoft Store), tamanho real, busca, recomendação (*Pode remover / Remova se não usa / Manter*), desinstalação de **vários de uma vez** (modo rápido opcional) e **busca de restos** (pastas, atalhos e registro — pastas vão para a Lixeira e o registro ganha backup) |
 | **Modos** | Modo Normal de fábrica + modos criados por você (Gamer, Design...): programas priorizados quando abertos, programas fechados ao ativar, plano de energia, notificações, indexação — e **Voltar ao normal** |
 | **Saúde do sistema** | Desligamentos inesperados, telas azuis, erros de hardware, saúde dos discos, espaço livre; reparos oficiais (ponto de restauração, DISM, SFC, CHKDSK) com andamento |
 | **Hardware e drivers** | Inventário completo, drivers com erro ou antigos, versão mais recente do driver NVIDIA e busca no Windows Update (sem instalar nada) |
 | **Inicialização** | O que abre com o Windows, com ativar/desativar reversível (o mesmo mecanismo do Gerenciador de Tarefas) |
-| **Discos** (em Saúde do sistema) | SMART de cada disco como o CrystalDiskInfo (Bom/Atenção/Ruim, vida útil, horas ligado, tabela completa) e testes como o HDDScan: leitura de superfície com mapa de blocos e escrita + verificação num arquivo temporário (nunca apaga dados) |
-| **Monitor** | CPU, GPU, memória, discos, rede e temperaturas em tempo real; programas que mais consomem |
+| **Discos** (em Saúde do sistema) | SMART de cada disco como o CrystalDiskInfo (Bom/Atenção/Ruim, vida útil, horas ligado, tabela completa) e testes como o HDDScan: leitura de superfície com mapa de blocos e escrita + verificação num arquivo temporário (nunca apaga dados); **velocidade comparada com a especificação de fábrica** |
+| **Monitor** | CPU, GPU (qualquer marca: NVIDIA, AMD ou Intel, inclusive vídeo integrado), memória, discos, rede e temperaturas em tempo real; programas que mais consomem; **monitor compacto** sempre visível (itens à escolha, atalho Ctrl+Shift+O) |
 | **Limpeza** | Temporários, relatórios de erro, caches (Windows Update, navegadores, shaders), miniaturas e Lixeira — você escolhe o que apagar |
-| **Configurações** | Tema claro/escuro/igual ao Windows, português/inglês, atualizações |
+| **Configurações** | Tema claro/escuro/igual ao Windows, português/inglês, modo Simples/Avançado, tamanho do texto, permissão única ao abrir, atualizações |
 
 Ações que exigem administrador (reparos, itens do sistema) pedem a permissão do Windows só quando você as usa.
 

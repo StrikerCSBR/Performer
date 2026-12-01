@@ -28,6 +28,7 @@ class Disk:
     bus: str = ""
     size: int = 0
     removable: bool = False
+    link: str = ""  # velocidade da conexão SATA (Sata150/300/600)
     temp: float | None = None
     temp_warn: float | None = None
     life: int | None = None
@@ -119,7 +120,7 @@ def read_disks() -> list[Disk]:
     disks = []
     for item in json.loads(line, strict=False):
         d = Disk(n=int(item.get("n", -1)), model=_clean(item.get("model")))
-        for k in ("fw", "nvme", "ssd", "bus", "size", "removable", "temp", "temp_warn", "life", "reads_gb",
+        for k in ("fw", "nvme", "ssd", "bus", "size", "removable", "link", "temp", "temp_warn", "life", "reads_gb",
                   "writes_gb", "poh", "cycles", "attrs"):
             if item.get(k) is not None:
                 setattr(d, k, item[k])

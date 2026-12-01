@@ -22,6 +22,7 @@ def _nvidia_smi() -> str:
 class Sampler:
     def __init__(self):
         self.nvsmi = _nvidia_smi()
+        self._generic = None  # contadores do Windows (criados na primeira leitura)
         self.cores = psutil.cpu_count() or 1
         self._last_disk = psutil.disk_io_counters()
         self._last_net = psutil.net_io_counters()
@@ -31,7 +32,7 @@ class Sampler:
         self._acpi_cache = (0.0, None)
         psutil.cpu_percent(None)
 
-    def gpu(self) -> dict | None:
+    def _nvidia_gpu(self) -> dict | None:
         if not self.nvsmi:
             return None
         try:
@@ -52,6 +53,22 @@ class Sampler:
             except ValueError:
                 result[key] = None
         return result
+
+    def gpu(self) -> dict | None:
+        """Placa de vídeo de qualquer marca. NVIDIA com a ferramenta dela (mais precisa); as demais — AMD,
+        Intel, vídeo integrado — pelos contadores do Windows. Temperatura/clock/consumo completam depois."""
+        if self.nvsmi:
+            g = self._nvidia_gpu()
+            if g:
+                g["vendor"] = "nvidia"
+                return g
+        if self._generic is None:
+            try:
+                from performer.core.gpu import GpuCounters
+                self._generic = GpuCounters()
+            except OSError:
+                self._generic = False
+        return self._generic.sample() if self._generic else None
 
     def acpi_temp(self) -> float | None:
         """Sensor térmico da placa-mãe (ACPI). Só acessível como administrador; consultado a cada 10 s."""
