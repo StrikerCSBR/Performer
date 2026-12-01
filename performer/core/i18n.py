@@ -395,6 +395,7 @@ STRINGS = {
     'hw.gpu.amd': ('Para a versão mais recente, use o AMD Software (Adrenalin) ou o site oficial da AMD.', "For the latest version, use AMD Software (Adrenalin) or AMD's official site."),
     'hw.gpu.intel': ('Para a versão mais recente, use o Intel Driver & Support Assistant (site oficial da Intel).', "For the latest version, use Intel Driver & Support Assistant (Intel's official site)."),
     'hw.gpu.open': ('Abrir site do fabricante', 'Open manufacturer site'),
+    "home.pc.ram": ("{n} GB de RAM", "{n} GB RAM"),
     "common.close": ("Fechar", "Close"),
     # Discos (SMART e teste de superfície)
     "disk.title": ("Discos", "Disks"),

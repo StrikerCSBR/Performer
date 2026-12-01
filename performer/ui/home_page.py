@@ -4,7 +4,7 @@ from datetime import datetime
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from performer.core import admin, cleanup, disks, hardware, health, modes, programs, startup
+from performer.core import admin, cleanup, components, disks, hardware, health, modes, programs, startup
 from performer.core.i18n import tr
 from performer.core.tasks import run_async
 from performer.ui import theme
@@ -70,6 +70,8 @@ class HomePage(BasePage):
         self.refresh_btn = QPushButton()
         self.refresh_btn.clicked.connect(self.reload)
         left = QVBoxLayout()
+        self.pc = QLabel(wordWrap=True)
+        left.addWidget(self.pc)
         left.addWidget(self.hero)
         left.addWidget(self.when)
         hero.addLayout(left, 1)
@@ -257,7 +259,13 @@ class HomePage(BasePage):
         else:
             t.set("ok", tr("home.mode.normal"), tr("home.mode.normal.detail"), tr("home.see"), go)
 
+    def _pc_line(self) -> str:
+        s = components.summary()
+        parts = [s["cpu"], *s["gpus"], tr("home.pc.ram", n=round(s["ram"] / 1024 ** 3)), s["os"]]
+        return "🖥  " + "  ·  ".join(p for p in parts if p)
+
     def retranslate(self):
+        self.pc.setText(self._pc_line())
         self.refresh_btn.setText(tr("home.refresh"))
         self.quick_title.setText(tr("home.quick"))
         self.q_overlay.setText(tr("home.quick.overlay"))

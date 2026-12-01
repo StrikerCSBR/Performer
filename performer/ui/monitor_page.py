@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 from performer import APP_NAME
 
 from performer.core import monitor as mon
+from performer.core import components
 from performer.core import sensors as sens
 from performer.core.winapi import Cancelled
 from performer.core.tasks import run_async, track
@@ -97,6 +98,10 @@ class MonitorWorker(QThread):
                 pass
             while not self._stop and mon.time.monotonic() - start < 1.0:
                 self.msleep(50)
+
+
+def with_model(title: str, model: str) -> str:
+    return f"{title} · {model}" if model else title
 
 
 def gpu_detail(g: dict) -> str:
@@ -350,9 +355,10 @@ class MonitorPage(BasePage):
         self._update_advanced()
 
     def retranslate(self):
-        self.cpu.title.setText(tr("mon.cpu"))
-        self.gpu.title.setText(tr("mon.gpu"))
-        self.ram.title.setText(tr("mon.ram"))
+        self.cpu.title.setText(with_model(tr("mon.cpu"), components.cpu()))
+        self.gpu.title.setText(with_model(tr("mon.gpu"), components.main_gpu()))
+        ram_gb = round(components.ram_total() / 1024 ** 3)
+        self.ram.title.setText(with_model(tr("mon.ram"), f"{ram_gb} GB"))
         self.disk.title.setText(tr("mon.disk"))
         self.net.title.setText(tr("mon.net"))
         self.temps.title.setText(tr("mon.temps"))
