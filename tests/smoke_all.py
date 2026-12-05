@@ -24,7 +24,7 @@ app = QApplication([])
 app.setStyle("Fusion")
 from performer.core.i18n import i18n  # noqa: E402
 from performer.core.settings import Settings  # noqa: E402
-from performer.core.tasks import wait_all  # noqa: E402
+from performer.core.tasks import hard_exit, wait_all  # noqa: E402
 from performer.ui import theme  # noqa: E402
 from performer.ui.main_window import MainWindow  # noqa: E402
 
@@ -69,4 +69,4 @@ print(f"abas percorridas: {visited} | erros: {len(errors)} | encerramento limpo:
 for e in errors:
     print(e)
 sys.stdout.flush()
-os._exit(0 if not errors and clean else 1)
+hard_exit(0 if not errors and clean else 1)

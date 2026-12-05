@@ -1,6 +1,5 @@
 """Ponto de entrada do programa."""
 import ctypes
-import os
 import sys
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from performer import APP_NAME, ORG_NAME, __version__
 from performer.core import admin
 from performer.core.i18n import i18n
 from performer.core.settings import Settings
-from performer.core.tasks import wait_all
+from performer.core.tasks import hard_exit, wait_all
 from performer.ui import theme
 from performer.ui.main_window import MainWindow
 
@@ -120,5 +119,5 @@ def main() -> int:
     # deixar o Qt destruir uma thread em execução (o que fecharia com erro).
     if not wait_all(3000):
         sys.stdout.flush()
-        os._exit(code)
+        hard_exit(code)
     return code

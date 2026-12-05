@@ -4,7 +4,7 @@ from datetime import datetime
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from performer.core import admin, cleanup, components, disks, hardware, health, modes, programs, startup
+from performer.core import admin, alerts, cleanup, components, disks, hardware, health, modes, programs, startup
 from performer.core.i18n import tr
 from performer.core.tasks import run_async
 from performer.ui import theme
@@ -205,15 +205,20 @@ class HomePage(BasePage):
     def _show_system(self, d):
         t, go = self.tiles["system"], lambda: self.navigate("health")
         problems = []
-        n, _ = health.summarize_shutdowns(d)
-        if d.get("Bsods"):
-            problems.append(("bad", tr("home.system.bsod", n=len(d["Bsods"]))))
-        if d.get("Whea"):
+        events = d.get("Shutdowns") or []
+        events = [events] if isinstance(events, dict) else events
+        shutdowns, _, _ = alerts.new_events("health.shutdowns", sorted(e["Time"] for e in events))
+        n = len(shutdowns)
+        bsods = d.get("Bsods") or []
+        bsods, _, _ = alerts.new_events("health.bsod", sorted([bsods] if isinstance(bsods, str) else bsods))
+        if bsods:
+            problems.append(("bad", tr("home.system.bsod", n=len(bsods))))
+        if d.get("Whea") and alerts.over("health.whea", d["Whea"]):
             problems.append(("bad", tr("home.system.whea", n=d["Whea"])))
         if n:
             problems.append(("warn" if n < 3 else "bad", tr("home.system.shutdowns", n=n)))
         low = [v["Drive"] for v in d.get("Volumes") or [] if v["Size"] and v["Free"] / v["Size"] < 0.10]
-        if low:
+        if low and alerts.over("health.space", len(low)):
             problems.append(("warn", tr("home.system.space", d=", ".join(low))))
         if d.get("RebootPending"):
             problems.append(("warn", tr("home.system.reboot")))
@@ -231,8 +236,8 @@ class HomePage(BasePage):
         if not items:
             t.set("info", tr("home.disks.title"), tr("home.disks.none"))
             return
-        bad = [d.model for d in items if d.status == "bad"]
-        warn = [d.model for d in items if d.status == "caution"]
+        bad = [d.model for d in items if alerts.disk_status(d) == "bad"]
+        warn = [d.model for d in items if alerts.disk_status(d) == "caution"]
         go = lambda: self.navigate("health")  # noqa: E731
         if bad:
             t.set("bad", tr("home.disks.bad", n=len(bad)), ", ".join(bad), tr("home.see"), go)
@@ -270,10 +275,12 @@ class HomePage(BasePage):
     def _show_startup(self, items):
         t, go = self.tiles["startup"], lambda: self.navigate("startup")
         on = [i for i in items if i.enabled]
-        extra = [i for i in on if startup.advice(i) == "disable"]
+        ignored = self.settings.ignored if self.settings else {}
+        extra = [i for i in on if startup.effective_advice(i, ignored) == "disable"]
         if extra:
-            t.set("warn", tr("home.startup.some", n=len(extra)), tr("home.startup.detail", total=len(on)),
-                  tr("home.see"), go)
+            names = ", ".join(i.label for i in extra[:4]) + ("…" if len(extra) > 4 else "")
+            t.set("warn", tr("home.startup.which", names=names),
+                  tr("home.startup.detail", total=len(on)), tr("home.see"), go)
         else:
             t.set("ok", tr("home.startup.ok", n=len(on)), "", tr("home.see"), go)
 

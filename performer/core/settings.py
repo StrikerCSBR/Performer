@@ -113,13 +113,14 @@ class Settings:
         """{aviso: gravidade quando foi ignorado}. Se o aviso piorar, ele volta a aparecer."""
         try:
             data = json.loads(str(self._qs.value("ui/ignored", "{}") or "{}"))
-            return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+            return {str(k): v for k, v in data.items()} if isinstance(data, dict) else {}
         except ValueError:
             return {}
 
-    def ignore(self, key: str, level: str):
+    def ignore(self, key: str, value):
+        """value: gravidade ("warn"...), {"until": data do último evento} ou {"count": número}."""
         data = self.ignored
-        data[key] = level
+        data[key] = value
         self._qs.setValue("ui/ignored", json.dumps(data))
 
     def unignore(self, key: str | None = None):

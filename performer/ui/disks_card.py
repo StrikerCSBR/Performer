@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from performer import APP_NAME
-from performer.core import admin
+from performer.core import admin, alerts
 from performer.core import disks as dk
 from performer.core import erase as er
 from performer.core import speed as sp
@@ -113,13 +113,15 @@ class DisksCard(QFrame):
         self.admin_note.hide()
         c = theme.current
         for r, d in enumerate(self.disks):
-            status = QLabel(f"● {tr(f'disk.status.{d.status}')}")
-            status.setStyleSheet(f"color: {c[STATUS_COLOR[d.status]]}; font-weight: 700; font-size: 11pt;")
+            shown_status = alerts.disk_status(d)  # avisos que pesam e foram ignorados não mudam a cor
+            status = QLabel(f"● {tr(f'disk.status.{shown_status}')}")
+            status.setStyleSheet(f"color: {c[STATUS_COLOR[shown_status]]}; font-weight: 700; font-size: 11pt;")
             status.setMinimumWidth(110)
             status.setAlignment(Qt.AlignTop | Qt.AlignLeft)
             info = QLabel(wordWrap=True)
             info.setTextFormat(Qt.RichText)
             info.setText(self._info_html(d))
+            info.linkActivated.connect(lambda link, disk=d: self._note_link(disk, link))
             btns = QWidget()
             bl = QVBoxLayout(btns)
             bl.setContentsMargins(0, 0, 0, 0)
@@ -162,11 +164,28 @@ class DisksCard(QFrame):
             facts.append(f"{tr('disk.written')} <b>{_tb(d.writes_gb)}</b>")
         html = line1 + "<br>" + " &nbsp;·&nbsp; ".join(facts)
         colors = {"bad": c["accent"], "warn": c["warn"], "info": muted}
-        for level, key, values in d.notes:
-            html += f"<br><span style='color:{colors[level]}'>{NOTE_ICON[level]} {tr(key, **values)}</span>"
-        if d.status == "good" and not d.notes:
+        shown, hidden = alerts.split_disk_notes(d)
+        link = f"color:{muted}"
+        for level, key, values in shown:
+            html += (f"<br><span style='color:{colors[level]}'>{NOTE_ICON[level]} {tr(key, **values)}</span>"
+                     f" &nbsp;<a href='ignore|{key}|{alerts.note_value(values)}' style='{link}'>{tr('home.ignore')}</a>")
+        if hidden:
+            keys = ",".join(k for _, k, _ in hidden)
+            html += (f"<br><span style='color:{muted}'>🔕 {tr('disk.ignored', n=len(hidden))}</span>"
+                     f" &nbsp;<a href='unignore|{keys}' style='{link}'>{tr('home.unignore')}</a>")
+        if d.status == "good" and not shown:
             html += f"<br><span style='color:{c['ok']}'>✓ {tr('disk.all_ok')}</span>"
         return html
+
+    def _note_link(self, d: dk.Disk, link: str):
+        """'Ignorar' guarda o valor atual: o aviso volta se o número subir (ex.: mais erros de cabo)."""
+        parts = link.split("|")
+        if parts[0] == "ignore":
+            alerts.ignore(alerts.disk_key(d.model, parts[1]), {"count": float(parts[2])})
+        elif parts[0] == "unignore":
+            for key in parts[1].split(","):
+                alerts.unignore(alerts.disk_key(d.model, key))
+        self._render()
 
     def retranslate(self):
         self.title.setText(tr("disk.title"))

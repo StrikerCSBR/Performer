@@ -186,6 +186,18 @@ DISABLE = re.compile(r"steam|discord|epic|ea ?app|origin|ubisoft|battle\.?net|ri
                      r"ccleaner|adobe|creative cloud|java|cortana|copilot", re.I)
 
 
+def kept_key(item: StartupItem) -> str:
+    return f"startup:{item.name}"
+
+
+def effective_advice(item: StartupItem, ignored: dict | None = None) -> str:
+    """Recomendação considerando a escolha da pessoa: "kept" = ela decidiu manter ativo."""
+    adv = advice(item)
+    if adv in ("disable", "optional") and ignored is not None and kept_key(item) in ignored:
+        return "kept"
+    return adv
+
+
 def advice(item: StartupItem) -> str:
     """keep (manter ligado), disable (pode desativar) ou optional (desative se não precisa ao ligar o PC)."""
     # Só o nome e o executável (o caminho completo tem palavras como "ProgramData" que confundem)

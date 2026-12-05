@@ -173,6 +173,7 @@ class HardwarePage(BasePage):
         clay.setContentsMargins(18, 14, 18, 14)
         self.check_summary = QLabel(wordWrap=True)
         self.check_summary.setTextFormat(Qt.RichText)
+        self.check_summary.linkActivated.connect(self._summary_link)  # "Ignorar" / "Mostrar de novo"
         self.wu_label = QLabel(objectName="muted", wordWrap=True)
         self.wu_label.setTextFormat(Qt.RichText)
         btns = QHBoxLayout()
@@ -392,19 +393,39 @@ class HardwarePage(BasePage):
         items = self.model.items
         if not items:
             return
+        from performer.core import alerts
         errors = sum(d.status == "error" for d in items)
         old = sum(d.status == "old" for d in items)
-        parts = [
-            tr("hw.sum.errors", n=errors) if errors else tr("hw.sum.noerrors"),
-            tr("hw.sum.old", n=old, years=hw.OLD_DRIVER_YEARS) if old else tr("hw.sum.noold"),
-        ]
+
+        def ign(key, value):
+            return f" &nbsp;<a href='ignore|{key}|{value}' style='color:{theme.current['muted']}'>{tr('home.ignore')}</a>"
+
+        def unign(key):
+            return f" &nbsp;<a href='unignore|{key}' style='color:{theme.current['muted']}'>{tr('home.unignore')}</a>"
+
+        parts = [tr("hw.sum.errors", n=errors) if errors else tr("hw.sum.noerrors")]
+        if old and alerts.over("hw.old", old):
+            parts.append(tr("hw.sum.old", n=old, years=hw.OLD_DRIVER_YEARS) + ign("hw.old", old))
+        elif old:
+            parts.append(tr("hw.sum.old.ignored", n=old) + unign("hw.old"))
+        else:
+            parts.append(tr("hw.sum.noold"))
         for gpu in (self.inv or {}).get("Gpus") or []:
             if gpu.get("PnpId") in self.nvidia:
                 parts.append(f"{gpu['Name']}: {self._gpu_status(gpu)[0]}")
         if any(d.is_old and ("advanced micro devices" in d.provider.lower() or "amd" in d.provider.lower().split())
-               for d in items):
-            parts.append(tr("hw.sum.amdchipset"))
+               for d in items) and not alerts.is_ignored("hw.amdchipset"):
+            parts.append(tr("hw.sum.amdchipset") + ign("hw.amdchipset", 1))
         self.check_summary.setText("<br>".join("• " + p for p in parts))
+
+    def _summary_link(self, link: str):
+        from performer.core import alerts
+        parts = link.split("|")
+        if parts[0] == "ignore":
+            alerts.ignore(parts[1], {"count": float(parts[2])})
+        elif parts[0] == "unignore":
+            alerts.unignore(parts[1])
+        self._update_check_summary()
         self._update_wu_label()
 
     def _update_wu_label(self):

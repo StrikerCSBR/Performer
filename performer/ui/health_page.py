@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
 )
 
 from performer import APP_NAME
-from performer.core import admin
+from performer.core import admin, alerts
 from performer.core import health as hl
 from performer.core.i18n import STRINGS, i18n, tr
 from performer.core.tasks import run_async, track
@@ -178,7 +178,9 @@ class HealthPage(BasePage):
                 w.hide()
                 w.setParent(None)
                 w.deleteLater()
-        for r, (level, title, detail) in enumerate(rows):
+        for r, row in enumerate(rows):
+            level, title, detail = row[:3]
+            action = row[3] if len(row) > 3 else None
             icon = QLabel(ICON[level])
             icon.setStyleSheet(f"color: {theme.current[COLOR[level]]}; font-weight: 700; font-size: 12pt;")
             name = QLabel(f"<b>{title}</b>")
@@ -187,23 +189,53 @@ class HealthPage(BasePage):
             self.diag_grid.addWidget(icon, r, 0, Qt.AlignTop)
             self.diag_grid.addWidget(name, r, 1, Qt.AlignTop)
             self.diag_grid.addWidget(info, r, 2)
+            if action:
+                btn = QPushButton(tr("home.ignore") if action[0] == "ignore" else tr("home.unignore"),
+                                  objectName="linkButton")
+                btn.setCursor(Qt.PointingHandCursor)
+                btn.setToolTip(tr(f"health.{action[0]}.tip"))
+                btn.clicked.connect(lambda _=False, a=action: self._ignore_action(a))
+                self.diag_grid.addWidget(btn, r, 3, Qt.AlignTop)
 
     def _render_diag(self):
         d = self.data
         if not d:
             return
         rows = []
-        n, last = hl.summarize_shutdowns(d)
-        if n:
+        # Desligamentos e telas azuis: "Ignorar" esconde os que já aconteceram; um novo volta a avisar
+        events = d.get("Shutdowns") or []
+        events = [events] if isinstance(events, dict) else events
+        new, old, until = alerts.new_events("health.shutdowns", sorted(e["Time"] for e in events))
+        if new:
+            n = len(new)
+            extra = "<br>" + tr("health.ignored.before", n=old, d=fmt_dt(until)) if old else ""
             rows.append(("warn" if n < 3 else "bad", tr("health.shutdowns", n=n, days=hl.DAYS),
-                         tr("health.shutdowns.detail", last=fmt_dt(last))))
+                         tr("health.shutdowns.detail", last=fmt_dt(max(new))) + extra,
+                         ("ignore", "health.shutdowns", {"until": max(new)})))
+        elif old:
+            rows.append(("ok", tr("health.shutdowns.since", d=fmt_dt(until)),
+                         tr("health.ignored.n", n=old), ("unignore", "health.shutdowns")))
         else:
             rows.append(("ok", tr("health.shutdowns.none", days=hl.DAYS), ""))
         bsods = d.get("Bsods") or []
-        rows.append(("bad", tr("health.bsod", n=len(bsods)), tr("health.bsod.detail", last=fmt_dt(max(bsods))))
-                    if bsods else ("ok", tr("health.bsod.none"), ""))
-        rows.append(("bad", tr("health.whea", n=d["Whea"]), tr("health.whea.detail"))
-                    if d.get("Whea") else ("ok", tr("health.whea.none"), ""))
+        bsods = [bsods] if isinstance(bsods, str) else bsods
+        new, old, until = alerts.new_events("health.bsod", sorted(bsods))
+        if new:
+            rows.append(("bad", tr("health.bsod", n=len(new)), tr("health.bsod.detail", last=fmt_dt(max(new))),
+                         ("ignore", "health.bsod", {"until": max(new)})))
+        elif old:
+            rows.append(("ok", tr("health.bsod.since", d=fmt_dt(until)), tr("health.ignored.n", n=old),
+                         ("unignore", "health.bsod")))
+        else:
+            rows.append(("ok", tr("health.bsod.none"), ""))
+        whea = d.get("Whea") or 0
+        if whea and alerts.over("health.whea", whea):
+            rows.append(("bad", tr("health.whea", n=whea), tr("health.whea.detail"),
+                         ("ignore", "health.whea", {"count": whea})))
+        elif whea:
+            rows.append(("ok", tr("health.whea.ignored", n=whea), "", ("unignore", "health.whea")))
+        else:
+            rows.append(("ok", tr("health.whea.none"), ""))
         disks = d.get("Disks") or []
         bad = [x for x in disks if x["Health"] not in ("Healthy", "")]
         details = []
@@ -225,7 +257,13 @@ class HealthPage(BasePage):
             tr("health.volume", drive=v["Drive"], label=v.get("Label") or "", free=human_size(v["Free"]),
                size=human_size(v["Size"]), pct=round(100 * v["Free"] / v["Size"]) if v["Size"] else 0)
             for v in vols)
-        rows.append(("warn" if low else "ok", tr("health.space.low", n=len(low)) if low else tr("health.space.ok"), vol_text))
+        if low and alerts.over("health.space", len(low)):
+            rows.append(("warn", tr("health.space.low", n=len(low)), vol_text,
+                         ("ignore", "health.space", {"count": len(low)})))
+        elif low:
+            rows.append(("ok", tr("health.space.ignored", n=len(low)), vol_text, ("unignore", "health.space")))
+        else:
+            rows.append(("ok", tr("health.space.ok"), vol_text))
         rows.append(("warn", tr("health.reboot"), tr("health.reboot.detail")) if d.get("RebootPending")
                     else ("ok", tr("health.reboot.none"), ""))
         restore = d.get("Restore")
@@ -233,10 +271,21 @@ class HealthPage(BasePage):
             rows.append(("info", tr("health.restore.unknown"), tr("health.restore.admin")))
         elif restore.get("Count"):
             rows.append(("ok", tr("health.restore.ok", n=restore["Count"]), tr("health.restore.last", last=fmt_dt(restore["Last"]))))
+        elif alerts.is_ignored("health.restore"):
+            rows.append(("info", tr("health.restore.none"), tr("health.ignored.simple"),
+                         ("unignore", "health.restore")))
         else:
-            rows.append(("warn", tr("health.restore.none"), tr("health.restore.none.detail")))
+            rows.append(("warn", tr("health.restore.none"), tr("health.restore.none.detail"),
+                         ("ignore", "health.restore", {"count": 0})))
         rows.append(("info", tr("health.uptime", h=round(hl.uptime_hours(d), 1)), ""))
         self._fill_diag(rows)
+
+    def _ignore_action(self, action):
+        if action[0] == "ignore":
+            alerts.ignore(action[1], action[2])
+        else:
+            alerts.unignore(action[1])
+        self._render_diag()
 
     # ------------------------------------------------------------ reparos
 

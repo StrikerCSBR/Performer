@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from performer import APP_NAME
-from performer.core import admin
+from performer.core import admin, alerts
 from performer.core import programs as prog
 from performer.core import startup as st
 from performer.core.i18n import i18n, tr
@@ -19,20 +19,22 @@ from performer.ui.pages import BasePage
 from performer.ui.programs_page import fixed_rows, fold
 
 COLUMNS = ("name", "state", "advice", "source", "command")
-ADVICE_ORDER = {"disable": 0, "optional": 1, "keep": 2}
-ADVICE_COLOR = {"disable": "ok", "optional": "warn", "keep": "muted"}
+ADVICE_ORDER = {"disable": 0, "optional": 1, "keep": 2, "kept": 3}
+ADVICE_COLOR = {"disable": "ok", "optional": "warn", "keep": "muted", "kept": "text"}
 
 
 class StartupModel(QAbstractTableModel):
     def __init__(self):
         super().__init__()
         self.items: list[st.StartupItem] = []
+        self.ignored: dict = {}  # recomendações que a pessoa decidiu ignorar (Manter ativo)
         self._icons = {}
         self._provider = QFileIconProvider()
 
     def set_items(self, items):
         self.beginResetModel()
         self.items = items
+        self.ignored = alerts._prefs().ignored
         self.endResetModel()
 
     def refresh_row(self, row):
@@ -61,7 +63,7 @@ class StartupModel(QAbstractTableModel):
             return None
         it = self.items[index.row()]
         col = COLUMNS[index.column()]
-        adv = st.advice(it)
+        adv = st.effective_advice(it, self.ignored)
         if role == Qt.DisplayRole:
             # Já desativado: a recomendação de desativar não se aplica mais
             advice_text = "—" if (not it.enabled and adv != "keep") else tr(f"start.advice.{adv}")
@@ -133,9 +135,12 @@ class StartupPage(BasePage):
         self.refresh_btn.clicked.connect(self.reload)
         self.toggle_btn = QPushButton(objectName="primary")
         self.toggle_btn.clicked.connect(self._toggle_selected)
+        self.keep_btn = QPushButton()
+        self.keep_btn.clicked.connect(self._toggle_keep)
         foot.addWidget(self.status, 1)
         foot.addWidget(self.elevate_btn)
         foot.addWidget(self.refresh_btn)
+        foot.addWidget(self.keep_btn)
         foot.addWidget(self.toggle_btn)
         self.body.addSpacing(8)
         self.body.addLayout(foot)
@@ -176,9 +181,10 @@ class StartupPage(BasePage):
     def _update_summary(self):
         items = self.model.items
         on = [i for i in items if i.enabled]
-        rec = [i for i in on if st.advice(i) == "disable" and i.can_toggle]
+        rec = [i for i in on if st.effective_advice(i, self.model.ignored) == "disable" and i.can_toggle]
         self.status.setText(tr("start.count", on=len(on), total=len(items)))
-        self.banner_text.setText(tr("start.banner", n=len(rec)) if rec else tr("start.banner.none"))
+        names = ", ".join(i.label for i in rec)
+        self.banner_text.setText(tr("start.banner.which", n=len(rec), names=names) if rec else tr("start.banner.none"))
         self.bulk_btn.setVisible(bool(rec))
         needs_admin = any(i.needs_admin for i in items) and not admin.is_admin()
         self.elevate_btn.setVisible(needs_admin)
@@ -194,6 +200,25 @@ class StartupPage(BasePage):
         it, _ = self.selected()
         self.toggle_btn.setText(tr("start.disable") if (not it or it.enabled) else tr("start.enable"))
         self.toggle_btn.setEnabled(bool(it and it.can_toggle))
+        adv = st.effective_advice(it, self.model.ignored) if it else None
+        self.keep_btn.setText(tr("start.unkeep") if adv == "kept" else tr("start.keep"))
+        self.keep_btn.setToolTip(tr("start.keep.tip"))
+        self.keep_btn.setEnabled(adv in ("disable", "optional", "kept"))
+
+    def _toggle_keep(self):
+        """Manter ativo = ignorar a recomendação de desativar (sai do aviso e da contagem do Início)."""
+        it, row = self.selected()
+        if not it:
+            return
+        key = st.kept_key(it)
+        if key in self.model.ignored:
+            alerts.unignore(key)
+        else:
+            alerts.ignore(key, "keep")
+        self.model.ignored = alerts._prefs().ignored
+        self.model.refresh_row(row)
+        self._update_summary()
+        self._update_buttons()
 
     def _apply(self, it, row, enabled) -> bool:
         try:
@@ -221,7 +246,7 @@ class StartupPage(BasePage):
 
     def _disable_recommended(self):
         targets = [(i, r) for r, i in enumerate(self.model.items)
-                   if i.enabled and i.can_toggle and st.advice(i) == "disable"]
+                   if i.enabled and i.can_toggle and st.effective_advice(i, self.model.ignored) == "disable"]
         if not targets:
             return
         names = "\n".join(f"• {i.label}" for i, _ in targets)

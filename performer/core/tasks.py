@@ -26,6 +26,19 @@ def track(thread: QThread) -> QThread:
     return thread
 
 
+def hard_exit(code: int = 0):
+    """Encerra o processo na hora, sem descarregar bibliotecas (o os._exit pode travar nesse momento
+    quando algo do Windows/Qt ainda está carregado). Usado só quando uma tarefa não terminou a tempo."""
+    import ctypes
+    import sys
+    sys.stdout.flush()
+    sys.stderr.flush()
+    k32 = ctypes.windll.kernel32
+    k32.GetCurrentProcess.restype = ctypes.c_void_p
+    k32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    k32.TerminateProcess(k32.GetCurrentProcess(), int(code) & 0xFFFFFFFF)
+
+
 def wait_all(timeout_ms: int = 3000) -> bool:
     """Espera as tarefas em andamento terminarem. Retorna False se alguma ainda estiver rodando."""
     deadline = timeout_ms
