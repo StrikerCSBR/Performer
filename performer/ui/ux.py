@@ -41,6 +41,7 @@ def toast(widget: QWidget | None, text: str, kind: str = "ok", ms: int = 4000):
     old = getattr(win, "_toasts", [])
     label = QLabel(f"{_ICONS.get(kind, '•')}  {text}", win)
     label.setWordWrap(True)
+    label.setMinimumWidth(320)
     label.setMaximumWidth(460)
     label.setAttribute(Qt.WA_TransparentForMouseEvents)
     label.setStyleSheet(f"background: {c['surface']}; color: {c['text']}; border: 1px solid {color}; "

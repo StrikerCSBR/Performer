@@ -126,7 +126,13 @@ class SettingsPage(BasePage):
         elay.addWidget(self.always_hint)
         self.tour_btn = QPushButton()
         self.tour_btn.clicked.connect(self.tour_requested.emit)
-        elay.addWidget(self.tour_btn, 0, Qt.AlignLeft)
+        self.unignore_btn = QPushButton()
+        self.unignore_btn.clicked.connect(self._unignore_all)
+        brow = QHBoxLayout()
+        brow.addWidget(self.tour_btn)
+        brow.addWidget(self.unignore_btn)
+        brow.addStretch(1)
+        elay.addLayout(brow)
         self.mode_combo.currentIndexChanged.connect(self._mode_changed)
         self.size_combo.currentIndexChanged.connect(self._size_changed)
         self.body.addWidget(easy)
@@ -180,6 +186,21 @@ class SettingsPage(BasePage):
             self.settings.text_size = value
             theme.set_text_size(QApplication.instance(), value)
 
+    def _unignore_all(self):
+        from performer.ui.ux import toast
+        self.settings.unignore()
+        self._refresh_ignored()
+        toast(self, tr("set.unignore.done"))
+
+    def _refresh_ignored(self):
+        n = len(self.settings.ignored)
+        self.unignore_btn.setText(tr("set.unignore", n=n))
+        self.unignore_btn.setEnabled(n > 0)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._refresh_ignored()
+
     def _always_admin(self, on: bool):
         self.settings.always_admin = on
         if on and not admin.is_admin():
@@ -218,6 +239,7 @@ class SettingsPage(BasePage):
         self.always_admin.setText(tr("set.always_admin"))
         self.always_hint.setText(tr("set.always_admin.hint"))
         self.tour_btn.setText(tr("set.tour"))
+        self._refresh_ignored()
         for combo, values, prefix, current in ((self.mode_combo, UI_MODES, "set.mode.", self.settings.ui_mode),
                                                (self.size_combo, TEXT_SIZES, "set.text.", self.settings.text_size)):
             combo.blockSignals(True)

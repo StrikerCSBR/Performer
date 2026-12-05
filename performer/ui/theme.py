@@ -134,6 +134,9 @@ def stylesheet(c: dict) -> str:
     QPushButton#chip {{ border-radius: 14px; padding: 5px 14px; color: {c['muted']}; }}
     QPushButton#chip:checked {{ background: {c['accent']}; color: {c['accent_text']}; border-color: {c['accent']};
                                 font-weight: 600; }}
+    QPushButton#linkButton {{ background: transparent; border: none; color: {c['muted']}; padding: 4px 8px;
+                               text-decoration: underline; }}
+    QPushButton#linkButton:hover {{ color: {c['text']}; }}
     #tile {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 10px; }}
     #tile QLabel {{ background: transparent; }}
     #heroOk {{ font-size: 16pt; font-weight: 700; color: {c['ok']}; }}

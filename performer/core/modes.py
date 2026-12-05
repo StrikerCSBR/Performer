@@ -316,7 +316,11 @@ def set_notifications(enabled: bool):
 # ------------------------------------------------------------------ indexação (requer administrador)
 
 def _service(action: str, name: str = "WSearch"):
-    cmd = f"{'Stop' if action == 'stop' else 'Start'}-Service -Name {name} -Force -ErrorAction Stop"
+    # Só o Stop-Service aceita -Force; o Start-Service não tem esse parâmetro (falhava ao voltar ao normal)
+    if action == "stop":
+        cmd = f"Stop-Service -Name {name} -Force -ErrorAction Stop"
+    else:
+        cmd = f"Start-Service -Name {name} -ErrorAction Stop"
     if admin.is_admin():
         r = winapi.powershell(cmd)
         if r.returncode != 0:

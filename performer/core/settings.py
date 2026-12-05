@@ -1,4 +1,6 @@
 """Preferências do usuário (ficam salvas no registro do Windows, em HKCU)."""
+import json
+
 from PySide6.QtCore import QSettings
 
 from performer import APP_NAME, ORG_NAME
@@ -103,6 +105,27 @@ class Settings:
     @geometry.setter
     def geometry(self, value):
         self._qs.setValue("ui/geometry", value)
+
+    # ------------------------------------------------------------ avisos ignorados
+
+    @property
+    def ignored(self) -> dict:
+        """{aviso: gravidade quando foi ignorado}. Se o aviso piorar, ele volta a aparecer."""
+        try:
+            data = json.loads(str(self._qs.value("ui/ignored", "{}") or "{}"))
+            return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+        except ValueError:
+            return {}
+
+    def ignore(self, key: str, level: str):
+        data = self.ignored
+        data[key] = level
+        self._qs.setValue("ui/ignored", json.dumps(data))
+
+    def unignore(self, key: str | None = None):
+        """Volta a mostrar um aviso (ou todos, sem chave)."""
+        data = {} if key is None else {k: v for k, v in self.ignored.items() if k != key}
+        self._qs.setValue("ui/ignored", json.dumps(data))
 
     # ------------------------------------------------------------ monitor compacto (overlay)
 

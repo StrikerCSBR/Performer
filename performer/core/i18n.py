@@ -424,6 +424,13 @@ STRINGS = {
     'erase.block.performer': ('Bloqueado: o Performer está rodando a partir deste disco.', 'Blocked: Performer is running from this disk.'),
     'erase.block.pagefile': ('Bloqueado: o Windows está usando este disco para a memória virtual.', 'Blocked: Windows is using this disk for virtual memory.'),
     'erase.block.readonly': ('Bloqueado: o disco está protegido contra gravação.', 'Blocked: the disk is write-protected.'),
+    'home.ignore': ('Ignorar', 'Ignore'),
+    'home.ignore.tip': ('Não contar mais este aviso. Ele volta a aparecer se ficar mais grave.', 'Stop counting this warning. It comes back if it gets worse.'),
+    'home.unignore': ('Mostrar de novo', 'Show again'),
+    'home.ignored.detail': ('Aviso ignorado por você. Volta a aparecer se ficar mais grave.', 'Warning ignored by you. It comes back if it gets worse.'),
+    'home.dismiss': ('Não mostrar de novo', "Don't show again"),
+    'set.unignore': ('Mostrar avisos ignorados ({n})', 'Show ignored warnings ({n})'),
+    'set.unignore.done': ('Todos os avisos voltaram a aparecer.', 'All warnings are shown again.'),
     "common.close": ("Fechar", "Close"),
     # Discos (SMART e teste de superfície)
     "disk.title": ("Discos", "Disks"),

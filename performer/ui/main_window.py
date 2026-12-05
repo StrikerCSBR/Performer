@@ -72,7 +72,8 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.page_keys = []
         factories = {
-            "home": lambda: HomePage(navigate=self.navigate, elevate=self._elevate, open_overlay=self.open_overlay),
+            "home": lambda: HomePage(navigate=self.navigate, elevate=self._elevate, open_overlay=self.open_overlay,
+                                     settings=self.settings),
             "programs": ProgramsPage,
             "modes": ModesPage,
             "health": lambda: HealthPage(on_elevate=self._elevate),

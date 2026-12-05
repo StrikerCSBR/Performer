@@ -140,11 +140,18 @@ class MonitorPage(BasePage):
             grid.setColumnStretch(c, 1)
         self.body.addLayout(grid)
 
-        self.hint = QLabel(wordWrap=True, objectName="banner")
-        self.hint.setContentsMargins(14, 10, 14, 10)
-        self.hint.hide()
+        self.hint_box = QFrame(objectName="banner")
+        hb = QHBoxLayout(self.hint_box)
+        hb.setContentsMargins(14, 10, 10, 10)
+        self.hint = QLabel(wordWrap=True)
+        self.hint_dismiss = QPushButton(objectName="linkButton")
+        self.hint_dismiss.setCursor(Qt.PointingHandCursor)
+        self.hint_dismiss.clicked.connect(self._dismiss_hint)
+        hb.addWidget(self.hint, 1)
+        hb.addWidget(self.hint_dismiss, 0, Qt.AlignVCenter)
+        self.hint_box.hide()
         self.body.addSpacing(10)
-        self.body.addWidget(self.hint)
+        self.body.addWidget(self.hint_box)
 
         bottom = QHBoxLayout()
         bottom.setSpacing(12)
@@ -233,7 +240,8 @@ class MonitorPage(BasePage):
             idle_hot = (g.get("vendor") == "nvidia" and (g.get("util") or 0) < 15
                         and (g.get("clock") or 0) > 1500)
             self.gpu_idle_hot = self.gpu_idle_hot + 1 if idle_hot else 0
-            self.hint.setVisible(self.gpu_idle_hot >= 10)
+            dismissed = "gpu_idle_hint" in self._settings().ignored
+            self.hint_box.setVisible(self.gpu_idle_hot >= 10 and not dismissed)
         else:
             self.gpu.value.setText("—")
             self.gpu.detail.setText(tr("mon.gpu.none"))
@@ -304,6 +312,16 @@ class MonitorPage(BasePage):
             rows.append(f"<span style='color:{muted}'>{tr('mon.sensors.none')}</span>")
         self.sensors_text.setText("<br><br>".join(rows))
 
+    def _settings(self):
+        if not hasattr(self, "_prefs"):
+            from performer.core.settings import Settings
+            self._prefs = Settings()
+        return self._prefs
+
+    def _dismiss_hint(self):
+        self._settings().ignore("gpu_idle_hint", "info")
+        self.hint_box.hide()
+
     def _update_advanced(self):
         if not sens.available():
             self.adv_note.setText(tr("mon.adv.missing"))
@@ -368,3 +386,4 @@ class MonitorPage(BasePage):
         self._update_advanced()
         self.procs.setHorizontalHeaderLabels([tr("mon.col.proc"), tr("mon.col.cpu"), tr("mon.col.ram")])
         self.hint.setText(tr("mon.gpu.idle_hint"))
+        self.hint_dismiss.setText(tr("home.dismiss"))

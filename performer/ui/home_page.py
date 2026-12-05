@@ -11,15 +11,18 @@ from performer.ui import theme
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import human_size
 
-ICON = {"ok": "✓", "warn": "⚠", "bad": "✗", "info": "•", "wait": "…"}
-COLOR = {"ok": "ok", "warn": "warn", "bad": "accent", "info": "muted", "wait": "muted"}
+ICON = {"ok": "✓", "warn": "⚠", "bad": "✗", "info": "•", "wait": "…", "ignored": "🔕"}
+COLOR = {"ok": "ok", "warn": "warn", "bad": "accent", "info": "muted", "wait": "muted", "ignored": "muted"}
+SEVERITY = {"info": 1, "warn": 2, "bad": 3}  # um aviso ignorado volta se ficar mais grave
 TILES = ("system", "disks", "cleanup", "programs", "startup", "drivers", "mode")
 CLEAN_MIN = 500 * 1024 ** 2  # abaixo disso não vale incomodar
 
 
 class Tile(QFrame):
-    def __init__(self):
+    def __init__(self, key: str, settings, changed):
         super().__init__(objectName="tile")
+        self.key, self.settings, self.changed = key, settings, changed
+        self._last = None  # último aviso recebido (para reexibir sem verificar de novo)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(16, 14, 14, 14)
         lay.setSpacing(12)
@@ -37,12 +40,43 @@ class Tile(QFrame):
         self.btn.hide()
         self._action = None
         self.btn.clicked.connect(lambda: self._action and self._action())
+        self.ignore_btn = QPushButton(objectName="linkButton")
+        self.ignore_btn.setCursor(Qt.PointingHandCursor)
+        self.ignore_btn.hide()
+        self.ignore_btn.clicked.connect(self._toggle_ignore)
         lay.addWidget(self.icon)
         lay.addLayout(text, 1)
+        lay.addWidget(self.ignore_btn, 0, Qt.AlignVCenter)
         lay.addWidget(self.btn, 0, Qt.AlignVCenter)
         self.level = "wait"
 
     def set(self, level, title, detail="", button="", action=None):
+        self._last = (level, title, detail, button, action)
+        ignored = self.settings.ignored.get(self.key) if self.settings else None
+        if level in SEVERITY and ignored in SEVERITY and SEVERITY[level] <= SEVERITY[ignored]:
+            self._paint("ignored", title, tr("home.ignored.detail"), button, action)
+            self.ignore_btn.setText(tr("home.unignore"))
+            self.ignore_btn.setToolTip(detail)
+            self.ignore_btn.show()
+            return
+        self._paint(level, title, detail, button, action)
+        can_ignore = level in SEVERITY and self.settings is not None
+        self.ignore_btn.setText(tr("home.ignore"))
+        self.ignore_btn.setToolTip(tr("home.ignore.tip"))
+        self.ignore_btn.setVisible(can_ignore)
+
+    def _toggle_ignore(self):
+        if not self._last:
+            return
+        level = self._last[0]
+        if self.level == "ignored":
+            self.settings.unignore(self.key)
+        elif level in SEVERITY:
+            self.settings.ignore(self.key, level)
+        self.set(*self._last)
+        self.changed()
+
+    def _paint(self, level, title, detail, button, action):
         self.level = level
         self.icon.setText(ICON[level])
         self.icon.setStyleSheet(f"color: {theme.current[COLOR[level]]}; font-size: 15pt; font-weight: 700;")
@@ -58,9 +92,10 @@ class Tile(QFrame):
 
 
 class HomePage(BasePage):
-    def __init__(self, navigate, elevate, open_overlay):
+    def __init__(self, navigate, elevate, open_overlay, settings=None):
         super().__init__("home")
         self.navigate, self.elevate, self.open_overlay = navigate, elevate, open_overlay
+        self.settings = settings
         self.loaded = False
         self.pending = 0
 
@@ -84,7 +119,7 @@ class HomePage(BasePage):
         grid.setVerticalSpacing(12)
         self.tiles = {}
         for i, key in enumerate(TILES):
-            t = Tile()
+            t = Tile(key, settings, self._update_hero)
             self.tiles[key] = t
             grid.addWidget(t, i // 2, i % 2)
         grid.setColumnStretch(0, 1)
@@ -253,8 +288,9 @@ class HomePage(BasePage):
     def _show_mode(self, state):
         t, go = self.tiles["mode"], lambda: self.navigate("modes")
         if state and state.get("mode"):
+            from performer.ui.modes_page import mode_name  # mesmo nome mostrado na aba Modos
             cfg = modes.load_configs().get(state["mode"])
-            name = (cfg.name if cfg and cfg.name else state["mode"])
+            name = mode_name(state["mode"], cfg) if cfg else state["mode"]
             t.set("info", tr("home.mode.active", name=name), tr("home.mode.active.detail"), tr("home.see"), go)
         else:
             t.set("ok", tr("home.mode.normal"), tr("home.mode.normal.detail"), tr("home.see"), go)
