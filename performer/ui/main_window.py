@@ -1,7 +1,7 @@
 """Janela principal: menu lateral, faixa de atualização e área de páginas."""
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QSize, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import (
@@ -23,7 +23,7 @@ from performer.ui.monitor_page import MonitorPage
 from performer.ui.pages import SettingsPage
 from performer.ui.programs_page import ProgramsPage
 from performer.ui.startup_page import StartupPage
-from performer.ui.ux import toast
+from performer.ui.ux import install_interaction, polish_tree, toast
 
 ICON = Path(__file__).resolve().parent.parent / "assets" / "icon.ico"
 PAGES = ("home", "programs", "modes", "health", "hardware", "startup", "monitor", "cleanup")
@@ -72,6 +72,8 @@ class MainWindow(QMainWindow):
         side.addSpacing(20)
 
         self.nav = QListWidget(objectName="nav")
+        self.nav.setIconSize(QSize(18, 18))
+        install_interaction(QApplication.instance())
         self.stack = QStackedWidget()
         self.page_keys = []
         factories = {
@@ -94,6 +96,8 @@ class MainWindow(QMainWindow):
         self.settings_page.language_changed.connect(self._change_language)
         self.settings_page.check_updates.connect(lambda: self._check_updates(manual=True))
         self.settings_page.tour_requested.connect(self.show_tour)
+        from performer.ui import theme as _theme
+        _theme.notifier.changed.connect(self.refresh_icons)
         self._add_page("settings", self.settings_page)
         side.addWidget(self.nav, 1)
 
@@ -142,6 +146,7 @@ class MainWindow(QMainWindow):
         self.nav.blockSignals(False)
         QTimer.singleShot(0, lambda: self.nav.currentRow() == 0 and self._on_page(0))
 
+        polish_tree(self.centralWidget())
         i18n.changed.connect(self._retranslate)
         self._retranslate()
         if self.settings.auto_update:
@@ -166,7 +171,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.sidebar.setFixedWidth(230 if self.width() >= 1100 else 190)
+        w = self.width()
+        self.sidebar.setFixedWidth(230 if w >= 1100 else (190 if w >= 900 else 172))
 
     def fit_to_screen(self):
         """Ajusta a janela ao monitor: notebook pequeno, escala alta, 4K ou monitor que mudou desde a última
@@ -238,7 +244,7 @@ class MainWindow(QMainWindow):
                 return
 
     def _on_page(self, row):
-        self.page(row)
+        polish_tree(self.page(row))
         self.stack.setCurrentIndex(row)
         self.settings.last_page = row
 
@@ -246,9 +252,20 @@ class MainWindow(QMainWindow):
         self.settings.language = lang
         i18n.set_language(lang)
 
+    def refresh_icons(self):
+        """Ícones do menu lateral nas cores do tema atual (cinza; claro quando selecionado)."""
+        from performer.ui import glyphs, theme
+        c = theme.current
+        for row, key in enumerate(self.page_keys):
+            self.nav.item(row).setIcon(glyphs.icon(key, c["muted"], selected=c["accent_fg"]))
+            page = self.stack.widget(row)
+            if hasattr(page, "refresh_theme"):
+                page.refresh_theme()
+
     def _retranslate(self):
         for row, key in enumerate(self.page_keys):
             self.nav.item(row).setText(tr(f"nav.{key}"))
+        self.refresh_icons()
         if self.is_admin:
             self.badge.setText("● " + tr("status.admin"))
             self.badge.setToolTip("")

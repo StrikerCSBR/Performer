@@ -5,6 +5,7 @@ depois de reiniciar o computador.
 """
 import ctypes
 import json
+import threading
 import os
 import re
 import subprocess
@@ -505,6 +506,7 @@ class AppBooster:
     HIGH = psutil.HIGH_PRIORITY_CLASS
 
     def __init__(self):
+        self._lock = threading.Lock()          # a passada roda em segundo plano; parar/trocar espera ela
         self.folders: list[str] = []
         self.known: dict[int, bool] = {}       # pid -> pertence ao modo?
         self.original: dict[int, int] = {}     # pid -> prioridade antes de mexermos
@@ -512,6 +514,10 @@ class AppBooster:
 
     def set_apps(self, folders: list[str]):
         self.stop()
+        with self._lock:
+            self._set_apps(folders)
+
+    def _set_apps(self, folders: list[str]):
         self.folders = [os.path.normcase(os.path.normpath(f)) + os.sep for f in folders if f]
         self.folders = [f for f in self.folders if not any(f.startswith(d + os.sep) for d in PROTECTED_DIRS)]
 
@@ -539,6 +545,10 @@ class AppBooster:
             self.original.pop(pid, None)
 
     def tick(self):
+        with self._lock:
+            self._tick()
+
+    def _tick(self):
         if not self.folders:
             return
         pids = set(psutil.pids())
@@ -560,6 +570,10 @@ class AppBooster:
             self.focused = fg
 
     def stop(self):
+        with self._lock:
+            self._stop()
+
+    def _stop(self):
         for pid, level in list(self.original.items()):
             try:
                 psutil.Process(pid).nice(level)

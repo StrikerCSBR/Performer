@@ -22,6 +22,9 @@ class FlowLayout(QLayout):
     def takeAt(self, i):
         return self._items.pop(i) if 0 <= i < len(self._items) else None
 
+    def _visible(self):
+        return [i for i in self._items if not i.isEmpty()]  # componentes escondidos não ocupam lugar
+
     def expandingDirections(self):
         return Qt.Orientation(0)
 
@@ -36,11 +39,17 @@ class FlowLayout(QLayout):
         self._place(rect, apply=True)
 
     def sizeHint(self):
-        return self.minimumSize()
+        """Tamanho preferido: tudo numa linha só (quebra apenas quando falta espaço)."""
+        gap = self.spacing()
+        items = self._visible()
+        width = sum(i.sizeHint().width() for i in items) + gap * max(0, len(items) - 1)
+        height = max((i.sizeHint().height() for i in items), default=0)
+        m = self.contentsMargins()
+        return QSize(width + m.left() + m.right(), height + m.top() + m.bottom())
 
     def minimumSize(self):
         size = QSize()
-        for item in self._items:
+        for item in self._visible():
             size = size.expandedTo(item.minimumSize())
         m = self.contentsMargins()
         return size + QSize(m.left() + m.right(), m.top() + m.bottom())
@@ -50,7 +59,7 @@ class FlowLayout(QLayout):
         area = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
         x, y, line_h = area.x(), area.y(), 0
         gap = self.spacing()
-        for item in self._items:
+        for item in self._visible():
             hint = item.sizeHint()
             if x + hint.width() > area.right() + 1 and line_h > 0:
                 x, y, line_h = area.x(), y + line_h + gap, 0

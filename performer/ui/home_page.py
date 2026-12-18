@@ -7,12 +7,12 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushBut
 from performer.core import admin, alerts, cleanup, components, disks, hardware, health, modes, programs, startup
 from performer.core.i18n import tr
 from performer.core.tasks import run_async
-from performer.ui import theme
+from performer.ui import glyphs, theme
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import human_size
 
-ICON = {"ok": "✓", "warn": "⚠", "bad": "✗", "info": "•", "wait": "…", "ignored": "🔕"}
-COLOR = {"ok": "ok", "warn": "warn", "bad": "accent", "info": "muted", "wait": "muted", "ignored": "muted"}
+ICON = {"ok": "ok", "warn": "warn", "bad": "bad", "info": "info", "wait": "wait", "ignored": "ignored"}
+COLOR = {"ok": "ok", "warn": "warn", "bad": "accent_fg", "info": "muted", "wait": "muted", "ignored": "muted"}
 SEVERITY = {"info": 1, "warn": 2, "bad": 3}  # um aviso ignorado volta se ficar mais grave
 TILES = ("system", "disks", "cleanup", "programs", "startup", "drivers", "mode")
 CLEAN_MIN = 500 * 1024 ** 2  # abaixo disso não vale incomodar
@@ -28,6 +28,7 @@ class Tile(QFrame):
         lay.setSpacing(12)
         self.icon = QLabel()
         self.icon.setFixedWidth(26)
+        self.icon.setContentsMargins(0, 2, 0, 0)
         self.icon.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
         text = QVBoxLayout()
         text.setSpacing(2)
@@ -78,8 +79,7 @@ class Tile(QFrame):
 
     def _paint(self, level, title, detail, button, action):
         self.level = level
-        self.icon.setText(ICON[level])
-        self.icon.setStyleSheet(f"color: {theme.current[COLOR[level]]}; font-size: 15pt; font-weight: 700;")
+        self.icon.setPixmap(glyphs.pixmap(ICON[level], theme.current[COLOR[level]], 22))
         self.title.setText(f"<b>{title}</b>")
         self.detail.setText(detail)
         self.detail.setVisible(bool(detail))
@@ -100,14 +100,24 @@ class HomePage(BasePage):
         self.pending = 0
 
         hero = QHBoxLayout()
+        self.hero_icon = QLabel()
         self.hero = QLabel(objectName="heroOk")
         self.when = QLabel(objectName="muted")
         self.refresh_btn = QPushButton()
         self.refresh_btn.clicked.connect(self.reload)
         left = QVBoxLayout()
         self.pc = QLabel(wordWrap=True)
-        left.addWidget(self.pc)
-        left.addWidget(self.hero)
+        self.pc_icon = QLabel()
+        pc_row = QHBoxLayout()
+        pc_row.setSpacing(8)
+        pc_row.addWidget(self.pc_icon, 0, Qt.AlignTop)
+        pc_row.addWidget(self.pc, 1)
+        left.addLayout(pc_row)
+        hero_row = QHBoxLayout()
+        hero_row.setSpacing(10)
+        hero_row.addWidget(self.hero_icon)
+        hero_row.addWidget(self.hero, 1)
+        left.addLayout(hero_row)
         left.addWidget(self.when)
         hero.addLayout(left, 1)
         hero.addWidget(self.refresh_btn, 0, Qt.AlignTop)
@@ -203,15 +213,19 @@ class HomePage(BasePage):
     def _update_hero(self):
         levels = [t.level for t in self.tiles.values()]
         issues = sum(1 for lv in levels if lv in ("warn", "bad"))
+        c = theme.current
         if self.pending:
             self.hero.setText(tr("home.hero.checking"))
-            self.hero.setObjectName("heroOk")
+            self.hero.setObjectName("heroWait")
+            self.hero_icon.setPixmap(glyphs.pixmap("wait", c["muted"], 26))
         elif issues:
             self.hero.setText(tr("home.hero.issues", n=issues))
             self.hero.setObjectName("heroWarn")
+            self.hero_icon.setPixmap(glyphs.pixmap("warn", c["warn"], 26))
         else:
             self.hero.setText(tr("home.hero.ok"))
             self.hero.setObjectName("heroOk")
+            self.hero_icon.setPixmap(glyphs.pixmap("ok", c["ok"], 26))
         self.hero.style().unpolish(self.hero)
         self.hero.style().polish(self.hero)
 
@@ -320,7 +334,7 @@ class HomePage(BasePage):
     def _pc_line(self) -> str:
         s = components.summary()
         parts = [s["cpu"], *s["gpus"], tr("home.pc.ram", n=round(s["ram"] / 1024 ** 3)), s["os"]]
-        return "🖥  " + "  ·  ".join(p for p in parts if p)
+        return "  ·  ".join(p for p in parts if p)
 
     def retranslate(self):
         self.pc.setText(self._pc_line())
@@ -329,6 +343,18 @@ class HomePage(BasePage):
         self.q_overlay.setText(tr("home.quick.overlay"))
         self.q_clean.setText(tr("home.quick.clean"))
         self.q_check.setText(tr("home.quick.check"))
+        self.refresh_theme()
+
+    def refresh_theme(self):
+        """Repinta os ícones nas cores do tema atual."""
+        c = theme.current
+        for btn, name in ((self.q_overlay, "screen"), (self.q_clean, "broom"), (self.q_check, "stethoscope")):
+            btn.setIcon(glyphs.icon(name, c["text"]))
+        self.pc_icon.setPixmap(glyphs.pixmap("hardware", c["muted"], 18))
+        for t in self.tiles.values():
+            if t._last:
+                t.set(*t._last)
+        self._update_hero()
         if self.loaded and not self.pending:
             self.reload()
         else:

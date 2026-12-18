@@ -18,7 +18,7 @@ from performer.ui.ux import mode
 from performer.ui.programs_page import human_size
 
 ICON = {"ok": "✓", "warn": "⚠", "bad": "✗", "info": "•"}
-COLOR = {"ok": "ok", "warn": "warn", "bad": "accent", "info": "muted"}
+COLOR = {"ok": "ok", "warn": "warn", "bad": "accent_fg", "info": "muted"}
 
 
 def fmt_dt(text: str | None) -> str:

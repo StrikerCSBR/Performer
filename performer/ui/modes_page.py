@@ -191,7 +191,8 @@ class ModesPage(BasePage):
         self.booster = md.AppBooster()
         self.boost_mode = None  # modo cujos programas o booster está acompanhando
         self.boost_timer = QTimer(self, interval=2000)
-        self.boost_timer.timeout.connect(self.booster.tick)
+        self._boost_running = False
+        self.boost_timer.timeout.connect(self._boost_tick)
         self.cards = {}
 
         # Faixa do modo ativo
@@ -420,6 +421,18 @@ class ModesPage(BasePage):
             self.boost_timer.start()
         else:
             self._stop_boost()
+
+    def _boost_tick(self):
+        """Ajusta as prioridades em segundo plano: a primeira passada consulta centenas de processos e
+        travaria a janela (inclusive durante o jogo)."""
+        if self._boost_running:
+            return
+        self._boost_running = True
+
+        def done(*_):
+            self._boost_running = False
+
+        run_async(self.booster.tick, on_done=done, on_error=done)
 
     def _stop_boost(self):
         self.boost_timer.stop()

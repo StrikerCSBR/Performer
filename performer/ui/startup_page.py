@@ -5,7 +5,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyMod
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
-    QPushButton, QTableView,
+    QPushButton, QSizePolicy, QTableView, QWidget,
 )
 
 from performer import APP_NAME
@@ -15,6 +15,7 @@ from performer.core import startup as st
 from performer.core.i18n import tr
 from performer.core.tasks import run_async
 from performer.ui import icons, theme
+from performer.ui.flow import FlowLayout
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import fixed_rows, fold
 
@@ -130,6 +131,8 @@ class StartupPage(BasePage):
 
         foot = QHBoxLayout()
         self.status = QLabel(objectName="muted", wordWrap=True)
+        self.status.setMinimumWidth(80)
+        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.elevate_btn = QPushButton()
         self.elevate_btn.clicked.connect(self.on_elevate)
         self.refresh_btn = QPushButton()
@@ -139,10 +142,13 @@ class StartupPage(BasePage):
         self.keep_btn = QPushButton()
         self.keep_btn.clicked.connect(self._toggle_keep)
         foot.addWidget(self.status, 1)
-        foot.addWidget(self.elevate_btn)
-        foot.addWidget(self.refresh_btn)
-        foot.addWidget(self.keep_btn)
-        foot.addWidget(self.toggle_btn)
+        # Botões quebram para a linha de baixo quando a janela é estreita (sem rolagem lateral)
+        actions = QWidget()
+        flow = FlowLayout(actions, spacing=6)
+        for b in (self.elevate_btn, self.refresh_btn, self.keep_btn, self.toggle_btn):
+            flow.addWidget(b)
+        actions.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        foot.addWidget(actions, 0)
         self.body.addSpacing(8)
         self.body.addLayout(foot)
 

@@ -20,7 +20,8 @@ a = Analysis(
 # e traduções do Qt (fica só português do Brasil).
 DROP_BIN = ("opengl32sw.dll", "qt6network.dll", "qdirect2d.dll", "qminimal.dll", "qoffscreen.dll",
             "qmodernwindowsstyle.dll", "qtuiotouchplugin.dll", "qgif.dll", "qicns.dll", "qjpeg.dll", "qtga.dll",
-            "qtiff.dll", "qwbmp.dll", "qwebp.dll", "qsvg.dll", "qsvgicon.dll", "qt6svg.dll")
+            "qtiff.dll", "qwbmp.dll", "qwebp.dll", "qsvgicon.dll")
+# Qt6Svg.dll + qsvg.dll ficam: os ícones da interface (ui/glyphs.py) e o "check" das caixas são SVG.
 a.binaries = [b for b in a.binaries if Path(b[0]).name.lower() not in DROP_BIN]
 a.datas = [d for d in a.datas
            if not ("translations" in d[0].replace("\\", "/").lower() and "qtbase_pt_br" not in d[0].lower())]

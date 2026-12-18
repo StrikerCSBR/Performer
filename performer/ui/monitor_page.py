@@ -153,6 +153,7 @@ class MonitorPage(BasePage):
         self.body.addWidget(self.hint_box)
 
         bottom = QHBoxLayout()
+        self.bottom = bottom
         bottom.setSpacing(12)
         # --- Painel de sensores (todos os componentes)
         self.sensors_card = QFrame(objectName="card")
@@ -217,6 +218,7 @@ class MonitorPage(BasePage):
         super().resizeEvent(event)
         w = self.width()
         self._arrange_tiles(3 if w >= 1000 else (2 if w >= 640 else 1))
+        self.bottom.setDirection(QHBoxLayout.LeftToRight if w >= 900 else QHBoxLayout.TopToBottom)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -403,7 +405,9 @@ class MonitorPage(BasePage):
         self.temps.title.setText(tr("mon.temps"))
         self.procs_title.setText(tr("mon.procs"))
         self.sensors_title.setText(tr("mon.sensors"))
-        self.overlay_btn.setText("🖥  " + tr("ovl.open"))
+        self.overlay_btn.setText(tr("ovl.open"))
+        from performer.ui import glyphs
+        self.overlay_btn.setIcon(glyphs.icon("screen", theme.current["accent_text"]))
         self._update_advanced()
         self.procs.setHorizontalHeaderLabels([tr("mon.col.proc"), tr("mon.col.cpu"), tr("mon.col.ram")])
         self.hint.setText(tr("mon.gpu.idle_hint"))

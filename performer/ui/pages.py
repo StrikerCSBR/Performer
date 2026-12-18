@@ -44,6 +44,13 @@ class BasePage(QWidget):
         self.body.addSpacing(10)
         i18n.changed.connect(self._retranslate)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        side = 32 if self.width() >= 760 else 16  # janela estreita: mais espaço para o conteúdo
+        m = self.body.contentsMargins()
+        if m.left() != side:
+            self.body.setContentsMargins(side, m.top(), side, m.bottom())
+
     def busy(self, on: bool):
         """Liga/desliga o indicador. Aceita várias tarefas ao mesmo tempo (contador)."""
         self._busy_count = max(0, self._busy_count + (1 if on else -1))

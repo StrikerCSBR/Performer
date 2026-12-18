@@ -20,7 +20,7 @@ MONITOR_MAKERS = {"AUS": "ASUS", "SAM": "Samsung", "LGD": "LG", "GSM": "LG", "DE
                   "AOC": "AOC", "BNQ": "BenQ", "HWP": "HP", "PHL": "Philips", "MSI": "MSI", "LEN": "Lenovo",
                   "VSC": "ViewSonic", "GBT": "Gigabyte"}
 DISK_HEALTH = {"Healthy": "hw.disk.healthy", "Warning": "hw.disk.warning", "Unhealthy": "hw.disk.unhealthy"}
-STATUS_COLOR = {"ok": "muted", "old": "warn", "update": "warn", "error": "accent", "disabled": "muted"}
+STATUS_COLOR = {"ok": "muted", "old": "warn", "update": "warn", "error": "accent_fg", "disabled": "muted"}
 STATUS_ORDER = {"error": 0, "update": 1, "old": 2, "disabled": 3, "ok": 4}
 DRIVER_COLUMNS = ("device", "class", "provider", "version", "date", "status")
 DRIVER_FILTERS = ("vendors", "alerts", "all")

@@ -1,6 +1,8 @@
 """Facilidades de uso compartilhadas: modo Simples/Avançado e avisos discretos ("toasts")."""
 from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, Qt, QTimer, Signal
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QLabel, QWidget
+from PySide6.QtWidgets import (
+    QAbstractButton, QComboBox, QGraphicsOpacityEffect, QLabel, QPushButton, QToolButton, QWidget,
+)
 
 from performer.ui import theme
 
@@ -21,6 +23,41 @@ class UiMode(QObject):
 
 mode = UiMode()
 
+
+def polish_tree(root: QWidget):
+    """Cursor de mãozinha em tudo que é clicável e botões que só recebem foco pelo teclado (Tab): o anel de
+    foco aparece para quem navega pelo teclado, e não a cada clique. Aplicado quando a aba ou janela aparece
+    (observar todos os eventos do programa deixava a interface mais lenta)."""
+    if root is None:
+        return
+    for w in [root, *root.findChildren(QWidget)]:
+        if isinstance(w, (QAbstractButton, QComboBox)):
+            if w.cursor().shape() != Qt.PointingHandCursor:
+                w.setCursor(Qt.PointingHandCursor)
+            if isinstance(w, (QPushButton, QToolButton)) and w.focusPolicy() != Qt.TabFocus:
+                w.setFocusPolicy(Qt.TabFocus)
+        elif w.objectName() == "nav":
+            w.viewport().setCursor(Qt.PointingHandCursor)
+
+
+_installed = False
+
+
+def install_interaction(app):
+    """Janelas de diálogo recebem o polimento ao abrir (exec)."""
+    global _installed
+    if _installed:
+        return
+    _installed = True
+    from PySide6.QtWidgets import QDialog, QMessageBox
+    for cls in (QDialog, QMessageBox):
+        original = cls.exec
+
+        def exec_(self, _original=original):
+            polish_tree(self)
+            return _original(self)
+        cls.exec = exec_
+
 _ICONS = {"ok": "✓", "warn": "⚠", "info": "ℹ"}
 
 
@@ -37,7 +74,7 @@ def toast(widget: QWidget | None, text: str, kind: str = "ok", ms: int = 4000):
         return
     win = widget.window()
     c = theme.current
-    color = {"ok": c["ok"], "warn": c["warn"], "info": c["accent"]}.get(kind, c["ok"])
+    color = {"ok": c["ok"], "warn": c["warn"], "info": c["accent_fg"]}.get(kind, c["ok"])
     old = getattr(win, "_toasts", [])
     label = QLabel(f"{_ICONS.get(kind, '•')}  {text}", win)
     label.setWordWrap(True)

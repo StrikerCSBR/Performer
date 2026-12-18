@@ -18,7 +18,7 @@ from performer.ui import theme
 from performer.ui.programs_page import fixed_rows, human_size
 from performer.ui.ux import mode
 
-STATUS_COLOR = {"good": "ok", "caution": "warn", "bad": "accent", "unknown": "muted"}
+STATUS_COLOR = {"good": "ok", "caution": "warn", "bad": "accent_fg", "unknown": "muted"}
 NOTE_ICON = {"bad": "✗", "warn": "⚠", "info": "•"}
 # Cores das faixas do teste de superfície (rápido → lento → erro), no espírito do HDDScan
 BAND_COLORS = ("#4b5563", "#6b7280", "#22c55e", "#eab308", "#f97316", "#ef4444", "#7f1d1d")
@@ -137,7 +137,7 @@ class DisksCard(QFrame):
             bl.addWidget(surf)
             # Apagar o disco inteiro: só no modo Avançado (evita clique por engano)
             wipe = QPushButton("⚠ " + tr("erase.open"))
-            wipe.setStyleSheet(f"color: {theme.current['accent']};")
+            wipe.setStyleSheet(f"color: {theme.current['accent_fg']};")
             wipe.setVisible(mode.advanced)
             wipe.clicked.connect(lambda _=False, disk=d: EraseDialog(self, disk).exec())
             bl.addWidget(wipe)
@@ -163,7 +163,7 @@ class DisksCard(QFrame):
         if d.writes_gb is not None:
             facts.append(f"{tr('disk.written')} <b>{_tb(d.writes_gb)}</b>")
         html = line1 + "<br>" + " &nbsp;·&nbsp; ".join(facts)
-        colors = {"bad": c["accent"], "warn": c["warn"], "info": muted}
+        colors = {"bad": c["accent_fg"], "warn": c["warn"], "info": muted}
         shown, hidden = alerts.split_disk_notes(d)
         link = f"color:{muted}"
         for level, key, values in shown:
@@ -237,7 +237,7 @@ class SmartDialog(QDialog):
                 if col != name_col:
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 if failing or watched:
-                    item.setForeground(QColor(c["accent"] if failing else c["warn"]))
+                    item.setForeground(QColor(c["accent_fg"] if failing else c["warn"]))
                 table.setItem(r, col, item)
         lay.addWidget(table, 1)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
@@ -677,7 +677,7 @@ class SpeedDialog(QDialog):
                 text += " — " + tr("speed.pct", p=f"{pct:.0f}")
             self.values[key].setTextFormat(Qt.RichText)
             self.values[key].setText(text)
-        color = c[{"ok": "ok", "warn": "warn", "bad": "accent"}[v.level]]
+        color = c[{"ok": "ok", "warn": "warn", "bad": "accent_fg"}[v.level]]
         head = tr(f"speed.verdict.{v.level}.{self.ref.source}")
         html = f"<span style='color:{color}; font-weight:700; font-size:12pt'>{head}</span>"
         for key, values in v.reasons:
@@ -739,7 +739,7 @@ class EraseDialog(QDialog):
         self.warning.setTextFormat(Qt.RichText)
         self.warning.setStyleSheet(f"background: {c['surface']}; border: 2px solid {c['accent']}; "
                                    f"border-radius: 8px; padding: 12px;")
-        self.warning.setText(f"<span style='color:{c['accent']}; font-size:13pt; font-weight:800'>"
+        self.warning.setText(f"<span style='color:{c['accent_fg']}; font-size:13pt; font-weight:800'>"
                              f"⚠ {tr('erase.warn.title')}</span><br><br>{tr('erase.warn.text')}")
         lay.addWidget(self.warning)
         self.contents = QLabel(tr("erase.reading"), wordWrap=True)
@@ -814,7 +814,7 @@ class EraseDialog(QDialog):
             reason = er.blocked_reason(info)
             if reason:
                 c = theme.current
-                text += f"<br><span style='color:{c['accent']}; font-weight:700'>🔒 {tr(reason)}</span>"
+                text += f"<br><span style='color:{c['accent_fg']}; font-weight:700'>{tr(reason)}</span>"
             self.contents.setText(text)
             allowed = reason is None
             self.agree.setEnabled(allowed)
