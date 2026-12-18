@@ -1,7 +1,7 @@
 """Janela principal: menu lateral, faixa de atualização e área de páginas."""
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import (
@@ -44,12 +44,14 @@ class MainWindow(QMainWindow):
         if ICON.exists():
             self.setWindowIcon(QIcon(str(ICON)))
         self.resize(1100, 700)
-        self.setMinimumSize(860, 560)
+        self.setMinimumSize(720, 480)
         if settings.geometry is not None:
             self.restoreGeometry(settings.geometry)  # volta do tamanho e lugar em que estava
+        self.fit_to_screen()
         # Monitor compacto (overlay) e o atalho global Ctrl+Shift+O
-        self.overlay = OverlayWindow(settings)
-        self._hotkey = HotkeyFilter(self.overlay.toggle)
+        # Monitor compacto: criado só quando for usado (criar na abertura custava ~0,8 s para todos)
+        self._overlay = None
+        self._hotkey = HotkeyFilter(lambda: self.overlay.toggle())
         self._hotkey_on = False
 
         root = QWidget()
@@ -61,6 +63,7 @@ class MainWindow(QMainWindow):
         # --- Menu lateral ---
         sidebar = QFrame(objectName="sidebar")
         sidebar.setFixedWidth(230)
+        self.sidebar = sidebar
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(14, 20, 14, 16)
         side.setSpacing(2)
@@ -132,7 +135,12 @@ class MainWindow(QMainWindow):
         layout.addWidget(right, 1)
 
         self.nav.currentRowChanged.connect(self._on_page)
-        self.nav.setCurrentRow(0)  # sempre abre no Início: o resumo do PC
+        # Sempre abre no Início. A janela aparece primeiro e o Início é montado logo em seguida:
+        # o programa "abre" mais rápido para quem está olhando.
+        self.nav.blockSignals(True)
+        self.nav.setCurrentRow(0)
+        self.nav.blockSignals(False)
+        QTimer.singleShot(0, lambda: self.nav.currentRow() == 0 and self._on_page(0))
 
         i18n.changed.connect(self._retranslate)
         self._retranslate()
@@ -156,6 +164,30 @@ class MainWindow(QMainWindow):
             current = built
         return current
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.sidebar.setFixedWidth(230 if self.width() >= 1100 else 190)
+
+    def fit_to_screen(self):
+        """Ajusta a janela ao monitor: notebook pequeno, escala alta, 4K ou monitor que mudou desde a última
+        vez (ex.: notebook desconectado do monitor grande) — a janela sempre cabe e fica visível."""
+        screen = (self.screen() or QApplication.primaryScreen())
+        if screen is None:
+            return
+        area = screen.availableGeometry()
+        # Folga para a barra de título e barras de tarefas maiores: nunca encosta nas bordas da tela
+        max_w, max_h = int(area.width() * 0.96), int(area.height() * 0.9)
+        min_w, min_h = min(720, int(max_w * 0.9)), min(480, int(max_h * 0.9))
+        self.setMinimumSize(min_w, min_h)
+        w = max(min_w, min(self.width(), max_w))
+        h = max(min_h, min(self.height(), max_h))
+        if (w, h) != (self.width(), self.height()):
+            self.resize(w, h)
+        frame = self.frameGeometry()
+        if not area.intersects(frame) or not area.contains(frame.topLeft()):
+            self.move(area.left() + (area.width() - self.width()) // 2,
+                      area.top() + (area.height() - self.height()) // 2)
+
     def navigate(self, key: str, **opts):
         """Vai para uma aba (usado pelos atalhos do Início). opts: filter= para a aba Programas."""
         row = self.page_keys.index(key)
@@ -164,12 +196,22 @@ class MainWindow(QMainWindow):
         if opts.get("filter") and hasattr(page, "show_filter"):
             page.show_filter(opts["filter"])
 
+    @property
+    def overlay(self) -> OverlayWindow:
+        if self._overlay is None:
+            self._overlay = OverlayWindow(self.settings)
+        return self._overlay
+
     def open_overlay(self):
         OverlayDialog(self, self.settings, self.overlay).exec()
 
     def show_tour(self):
-        from performer.ui.tour import TourDialog
-        TourDialog(self, self.settings).exec()
+        """Tour guiado: destaca cada parte do programa, navegando sozinho pelas abas."""
+        from performer.ui.guided_tour import GuidedTour
+        if getattr(self, "_tour", None) is not None:
+            return
+        self._tour = GuidedTour(self, self.settings, on_close=lambda: setattr(self, "_tour", None))
+        self._tour.start()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -177,6 +219,23 @@ class MainWindow(QMainWindow):
             self._hotkey_on = True
             QApplication.instance().installNativeEventFilter(self._hotkey)
             register_hotkey(int(self.winId()))
+            QTimer.singleShot(600, self._warm_next)
+
+    def _warm_next(self):
+        """Monta e prepara (aparência + layout) a próxima aba ainda não aberta, uma de cada vez, com
+        pausas entre elas: a janela continua respondendo e a 1ª visita a cada aba fica instantânea.
+        Só monta a tela — nenhuma aba começa a ler dados antes de ser aberta."""
+        for row, key in enumerate(self.page_keys):
+            if key in self.factories and type(self.stack.widget(row)) is QWidget:
+                page = self.page(row)
+                page.resize(self.stack.size())
+                page.ensurePolished()
+                for child in page.findChildren(QWidget):
+                    child.ensurePolished()
+                if page.layout():
+                    page.layout().activate()
+                QTimer.singleShot(120, self._warm_next)
+                return
 
     def _on_page(self, row):
         self.page(row)
@@ -224,10 +283,13 @@ class MainWindow(QMainWindow):
                 if manual:
                     toast(self, tr("upd.latest"))
 
-        def failed(_exc):
-            self.settings_page.set_update_status("upd.offline")
+        def failed(exc):
+            # 403/429 = o GitHub limitou as consultas por um tempo (a internet está ok)
+            busy = getattr(exc, "code", None) in (403, 429)
+            key = "upd.busy" if busy else "upd.offline"
+            self.settings_page.set_update_status(key)
             if manual:
-                toast(self, tr("upd.offline"), "warn")
+                toast(self, tr(key), "warn")
 
         run_async(updater.check, on_done=done, on_error=failed)
 
@@ -268,8 +330,9 @@ class MainWindow(QMainWindow):
             if hasattr(page, "shutdown"):
                 page.shutdown()
         self.settings.geometry = self.saveGeometry()
-        self.overlay.stop_worker()
-        self.overlay.close()
+        if self._overlay is not None:
+            self._overlay.stop_worker()
+            self._overlay.close()
         if self._hotkey_on:
             unregister_hotkey(int(self.winId()))
         super().closeEvent(event)

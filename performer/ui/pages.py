@@ -1,8 +1,8 @@
 """Páginas do programa. Cada aba real substitui seu PlaceholderPage na etapa correspondente."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
-    QWidget,
+    QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea,
+    QVBoxLayout, QWidget,
 )
 
 from performer import APP_NAME, __version__
@@ -17,7 +17,16 @@ class BasePage(QWidget):
     def __init__(self, key: str):
         super().__init__()
         self.key = key
-        self.body = QVBoxLayout(self)
+        # A aba inteira fica numa área com rolagem: se não couber (tela pequena, escala alta, texto grande),
+        # aparece a barra; se couber, nada muda.
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.content = QWidget(objectName="pageContent")
+        self.scroll.setWidget(self.content)
+        outer.addWidget(self.scroll)
+        self.body = QVBoxLayout(self.content)
         self.body.setContentsMargins(32, 28, 32, 28)
         self.body.setSpacing(6)
         self.title = QLabel(objectName="pageTitle")

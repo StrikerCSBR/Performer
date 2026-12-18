@@ -211,7 +211,23 @@ def _read_store() -> list[Program]:
     return apps
 
 
-def list_programs(include_store: bool = True) -> list[Program]:
+_CACHE: dict = {}
+_CACHE_SECONDS = 180
+
+
+def list_programs(include_store: bool = True, fresh: bool = False) -> list[Program]:
+    """Programas instalados. Guarda o resultado por alguns minutos (várias abas usam a mesma lista);
+    fresh=True lê de novo (botão Atualizar, depois de desinstalar)."""
+    key = include_store
+    hit = _CACHE.get(key)
+    if not fresh and hit and time.monotonic() - hit[0] < _CACHE_SECONDS:
+        return list(hit[1])
+    result = _list_programs(include_store)
+    _CACHE[key] = (time.monotonic(), result)
+    return list(result)
+
+
+def _list_programs(include_store: bool = True) -> list[Program]:
     programs = _read_desktop()
     if include_store:
         try:
@@ -364,4 +380,4 @@ def wait_removed(p: Program, since: float, cancelled=lambda: False, timeout: flo
 
 def still_installed(p: Program) -> bool:
     return any(q.name == p.name and q.kind == p.kind
-               for q in list_programs(include_store=p.kind == "store"))
+               for q in list_programs(include_store=p.kind == "store", fresh=True))

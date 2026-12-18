@@ -89,15 +89,23 @@ class SensorReader:
                     _remember_bad_line(line)
                     continue
 
-    def stop(self):
+    def stop(self, wait: bool = True):
+        """Fecha a entrada do leitor (ele encerra sozinho). wait=False: confere o fim em segundo plano."""
         proc, self.proc = self.proc, None
         if not proc:
             return
-        try:
-            proc.stdin.close()  # o leitor percebe e encerra sozinho
-            proc.wait(timeout=3)
-        except (OSError, subprocess.TimeoutExpired):
-            proc.kill()
+
+        def finish():
+            try:
+                proc.stdin.close()  # o leitor percebe e encerra sozinho
+                proc.wait(timeout=3)
+            except (OSError, subprocess.TimeoutExpired):
+                proc.kill()
+
+        if wait:
+            finish()
+        else:
+            threading.Thread(target=finish, daemon=True).start()
 
 
 # ------------------------------------------------------------------ organização para a tela

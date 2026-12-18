@@ -11,3 +11,4 @@ dist/
 *.log
 packaging/version_info.txt
 sensors_runtime/
+tests/.screen-*.json

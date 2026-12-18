@@ -17,7 +17,8 @@ O Performer verifica sozinho se há uma versão nova ao abrir e atualiza com um 
 
 | Aba | Recursos |
 |---|---|
-| **Início** | Resumo do PC em segundos: cada ponto de atenção com um botão que leva direto à solução |
+| **Início** | Resumo do PC em segundos: cada ponto de atenção com um botão que leva direto à solução e a opção de **ignorar** (o aviso volta se algo novo acontecer ou piorar) |
+| **Tour guiado** | Na primeira abertura, destaca cada parte do programa e explica em poucas palavras (pode ser revisto em Configurações) |
 | **Programas** | Lista completa (tradicionais e Microsoft Store), tamanho real, busca, recomendação (*Pode remover / Remova se não usa / Manter*), desinstalação de **vários de uma vez** (modo rápido opcional) e **busca de restos** (pastas, atalhos e registro — pastas vão para a Lixeira e o registro ganha backup) |
 | **Modos** | Modo Normal de fábrica + modos criados por você (Gamer, Design...): programas priorizados quando abertos, programas fechados ao ativar, plano de energia, notificações, indexação — e **Voltar ao normal** |
 | **Saúde do sistema** | Desligamentos inesperados, telas azuis, erros de hardware, saúde dos discos, espaço livre; reparos oficiais (ponto de restauração, DISM, SFC, CHKDSK) com andamento |

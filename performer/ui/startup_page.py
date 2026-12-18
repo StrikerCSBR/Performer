@@ -1,10 +1,10 @@
 """Aba Inicialização: o que abre junto com o Windows, com ativar/desativar reversível."""
 import os
 
-from PySide6.QtCore import QAbstractTableModel, QFileInfo, QModelIndex, QSortFilterProxyModel, Qt
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFileIconProvider, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
     QPushButton, QTableView,
 )
 
@@ -12,9 +12,9 @@ from performer import APP_NAME
 from performer.core import admin, alerts
 from performer.core import programs as prog
 from performer.core import startup as st
-from performer.core.i18n import i18n, tr
+from performer.core.i18n import tr
 from performer.core.tasks import run_async
-from performer.ui import theme
+from performer.ui import icons, theme
 from performer.ui.pages import BasePage
 from performer.ui.programs_page import fixed_rows, fold
 
@@ -28,8 +28,12 @@ class StartupModel(QAbstractTableModel):
         super().__init__()
         self.items: list[st.StartupItem] = []
         self.ignored: dict = {}  # recomendações que a pessoa decidiu ignorar (Manter ativo)
-        self._icons = {}
-        self._provider = QFileIconProvider()
+        self._icons = icons.loader()
+        self._icons.loaded.connect(self._icons_loaded)
+
+    def _icons_loaded(self):
+        if self.items:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.items) - 1, 0), [Qt.DecorationRole])
 
     def set_items(self, items):
         self.beginResetModel()
@@ -53,10 +57,7 @@ class StartupModel(QAbstractTableModel):
 
     def _icon(self, it):
         path = it.exe if it.exe and os.path.isfile(it.exe) else (it.command if it.source.endswith("folder") else "")
-        if path not in self._icons:
-            self._icons[path] = (self._provider.icon(QFileInfo(path)) if path
-                                 else self._provider.icon(QFileIconProvider.IconType.Computer))
-        return self._icons[path]
+        return self._icons.get(path, "computer")
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():

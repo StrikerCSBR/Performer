@@ -30,6 +30,7 @@ from performer.ui.main_window import MainWindow  # noqa: E402
 
 s = Settings()
 backup = {k: s._qs.value(k) for k in s._qs.allKeys()}
+s.auto_update = False  # testes não consultam o GitHub
 
 
 def pump(sec):

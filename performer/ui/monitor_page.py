@@ -134,10 +134,9 @@ class MonitorPage(BasePage):
         self.disk = Tile(fixed_max=None)
         self.net = Tile(fixed_max=None)
         self.temps = Tile(fixed_max=None)
-        for i, t in enumerate((self.cpu, self.gpu, self.ram, self.disk, self.net, self.temps)):
-            grid.addWidget(t, i // 3, i % 3)
-        for c in range(3):
-            grid.setColumnStretch(c, 1)
+        self.tiles_grid = grid
+        self.tile_cols = 0
+        self._arrange_tiles(3)
         self.body.addLayout(grid)
 
         self.hint_box = QFrame(objectName="banner")
@@ -201,6 +200,24 @@ class MonitorPage(BasePage):
         self._retranslate()
 
     # Só coleta com a aba visível: o Monitor não pesa no PC quando você não está olhando
+    def _arrange_tiles(self, cols: int):
+        """3 quadros por linha em janelas largas; 2 ou 1 em janelas estreitas (sem rolagem lateral)."""
+        if cols == self.tile_cols:
+            return
+        self.tile_cols = cols
+        tiles = (self.cpu, self.gpu, self.ram, self.disk, self.net, self.temps)
+        for t in tiles:
+            self.tiles_grid.removeWidget(t)
+        for i, t in enumerate(tiles):
+            self.tiles_grid.addWidget(t, i // cols, i % cols)
+        for c in range(3):
+            self.tiles_grid.setColumnStretch(c, 1 if c < cols else 0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        w = self.width()
+        self._arrange_tiles(3 if w >= 1000 else (2 if w >= 640 else 1))
+
     def showEvent(self, event):
         super().showEvent(event)
         self.reader.start()
@@ -212,13 +229,17 @@ class MonitorPage(BasePage):
 
     def hideEvent(self, event):
         super().hideEvent(event)
-        self.shutdown()
+        self._stop_collecting(wait=False)  # trocar de aba não pode travar a janela
 
     def shutdown(self):
-        self.reader.stop()
+        self._stop_collecting(wait=True)   # fechando o programa: aí sim espera terminar
+
+    def _stop_collecting(self, wait: bool):
+        self.reader.stop(wait=wait)
         if self.worker:
             self.worker.stop()
-            self.worker.wait(3000)
+            if wait:
+                self.worker.wait(3000)
             self.worker = None
 
     def _update(self, d: dict):

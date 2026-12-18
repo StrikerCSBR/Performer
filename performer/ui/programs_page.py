@@ -5,11 +5,11 @@ import time
 import unicodedata
 
 from PySide6.QtCore import (
-    QAbstractTableModel, QFileInfo, QModelIndex, QSortFilterProxyModel, Qt, QThread, QUrl, Signal,
+    QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt, QThread, QUrl, Signal,
 )
 from PySide6.QtGui import QColor, QDesktopServices, QIcon
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QFileIconProvider, QFrame, QHBoxLayout, QHeaderView,
+    QAbstractItemView, QApplication, QFrame, QHBoxLayout, QHeaderView,
     QButtonGroup, QLabel, QLineEdit, QMenu, QMessageBox, QProgressBar, QPushButton, QTableView, QVBoxLayout,
     QWidget,
 )
@@ -20,7 +20,8 @@ from performer.core import programs as prog
 from performer.core.i18n import i18n, tr
 from performer.core.tasks import run_async, track
 from performer.core.winapi import Cancelled
-from performer.ui import theme
+from performer.ui import icons, theme
+from performer.ui.flow import FlowLayout
 from performer.ui.pages import BasePage
 
 COLUMNS = ("name", "advice", "publisher", "version", "size", "installed", "source")
@@ -73,16 +74,13 @@ class FilterChips(QWidget):
     def __init__(self, keys):
         super().__init__()
         self.keys = list(keys)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(6)
+        lay = FlowLayout(self, spacing=6)  # quebra em mais linhas quando a janela é estreita
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         for i, _ in enumerate(self.keys):
             b = QPushButton(objectName="chip", checkable=True)
             self.group.addButton(b, i)
             lay.addWidget(b)
-        lay.addStretch(1)
         self.group.button(0).setChecked(True)
         self.group.idClicked.connect(self.currentIndexChanged.emit)
 
@@ -109,8 +107,12 @@ class ProgramsModel(QAbstractTableModel):
         super().__init__()
         self.items: list[prog.Program] = []
         self.checked: set[tuple] = set()  # marcados para desinstalar (sobrevivem ao "Atualizar")
-        self._icons: dict[str, QIcon] = {}
-        self._provider = QFileIconProvider()
+        self._icons = icons.loader()
+        self._icons.loaded.connect(self._icons_loaded)
+
+    def _icons_loaded(self):
+        if self.items:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.items) - 1, 0), [Qt.DecorationRole])
 
     def set_items(self, items):
         self.beginResetModel()
@@ -168,16 +170,7 @@ class ProgramsModel(QAbstractTableModel):
 
     def _icon(self, p: prog.Program) -> QIcon:
         path = p.icon if p.kind == "desktop" else ""
-        if path not in self._icons:
-            if path.lower().endswith(".ico") and os.path.isfile(path):
-                icon = QIcon(path)
-            elif path and os.path.isfile(path):
-                icon = self._provider.icon(QFileInfo(path))
-            else:
-                icon = self._provider.icon(QFileIconProvider.IconType.Computer
-                                           if p.kind == "store" else QFileIconProvider.IconType.File)
-            self._icons[path] = icon
-        return self._icons[path]
+        return self._icons.get(path, "computer" if p.kind == "store" else "file")
 
     def data(self, index, role=Qt.DisplayRole):
         if not index.isValid():
@@ -308,7 +301,7 @@ class BatchWorker(QThread):
 
 
 def _scan_leftovers(candidates):
-    return lo.scan(candidates, prog.list_programs())
+    return lo.scan(candidates, prog.list_programs(fresh=True))
 
 
 RESULT_ICON = {"removed": "✔", "kept": "✖", "skipped": "⏭", "uac": "🛡", "error": "⚠", "broken": "🧹"}
@@ -455,7 +448,8 @@ class ProgramsPage(BasePage):
         self.refresh_btn.setEnabled(False)
         self.status.setText(tr("prog.loading"))
         self.busy(True)
-        run_async(prog.list_programs, on_done=self._loaded, on_error=self._load_failed)
+        fresh, self._fresh_next = getattr(self, "_fresh_next", False), True
+        run_async(prog.list_programs, True, fresh, on_done=self._loaded, on_error=self._load_failed)
 
     def _loaded(self, items):
         self.loading = False

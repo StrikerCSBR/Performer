@@ -117,13 +117,12 @@ class HomePage(BasePage):
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(12)
+        self.grid = grid
+        self.columns = 0
         self.tiles = {}
-        for i, key in enumerate(TILES):
-            t = Tile(key, settings, self._update_hero)
-            self.tiles[key] = t
-            grid.addWidget(t, i // 2, i % 2)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+        for key in TILES:
+            self.tiles[key] = Tile(key, settings, self._update_hero)
+        self._arrange(2)
         self.body.addLayout(grid)
         self.body.addSpacing(16)
 
@@ -140,6 +139,22 @@ class HomePage(BasePage):
         self.body.addLayout(quick)
         self.body.addStretch(1)
         self._retranslate()
+
+    def _arrange(self, columns: int):
+        """2 colunas de cartões em janelas largas; 1 coluna quando a janela fica estreita."""
+        if columns == self.columns:
+            return
+        self.columns = columns
+        for t in self.tiles.values():
+            self.grid.removeWidget(t)
+        for i, t in enumerate(self.tiles.values()):
+            self.grid.addWidget(t, i // columns, i % columns)
+        for c in range(2):
+            self.grid.setColumnStretch(c, 1 if c < columns else 0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._arrange(1 if self.width() < 980 else 2)
 
     def showEvent(self, event):
         super().showEvent(event)
